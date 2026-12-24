@@ -31,18 +31,20 @@ jobs:
           APK="dist/戒学书院-1.0-阅读增强.apk"
           VERSION="${TAG#v}"
           ASSET="JieXueShuYuan-${VERSION}.apk"
+          STABLE="jiexue.apk"
           NOTES="docs/RELEASE-${TAG}.md"
           TITLE="戒学书院 1.0 阅读增强版（${TAG}）"
           if [ ! -f "$APK" ]; then echo "::error::缺少 $APK"; exit 1; fi
           if [ ! -f "$NOTES" ]; then echo "::error::缺少发布说明 $NOTES"; exit 1; fi
           cp "$APK" "$ASSET"
-          echo "asset: $ASSET"
-          ls -l "$ASSET"
-          sha256sum "$ASSET"
+          cp "$APK" "$STABLE"
+          echo "assets: $ASSET, $STABLE"
+          ls -l "$ASSET" "$STABLE"
+          sha256sum "$ASSET" "$STABLE"
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
-            gh release upload "$TAG" "./$ASSET" --repo "$REPO" --clobber
+            gh release upload "$TAG" "./$ASSET" "./$STABLE" --repo "$REPO" --clobber
             gh release edit "$TAG" --repo "$REPO" --title "$TITLE" --notes-file "$NOTES" --draft=false
           else
-            gh release create "$TAG" "./$ASSET" --repo "$REPO" --title "$TITLE" --notes-file "$NOTES"
+            gh release create "$TAG" "./$ASSET" "./$STABLE" --repo "$REPO" --title "$TITLE" --notes-file "$NOTES"
           fi
           gh release view "$TAG" --repo "$REPO" --json url,assets --jq '{url,assets:[.assets[].name]}'

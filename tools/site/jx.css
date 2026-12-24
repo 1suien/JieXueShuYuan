@@ -951,6 +951,17 @@ html[data-theme="night"] .jx-selbar-btn--note { color: #1b1712; }
 .jx-selbar-close { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 999px; color: var(--text-3); }
 .jx-selbar-close svg { width: 15px; height: 15px; }
 
+/* ---------- Backup & restore ---------- */
+.jx-backup-sheet { max-height: 88vh; }
+.jx-backup-desc { margin: 6px 0 12px; font-size: 12px; line-height: 1.8; color: var(--text-2); }
+.jx-backup-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.jx-backup-actions .jx-btn svg { width: 15px; height: 15px; }
+.jx-backup-text { min-height: 130px; max-height: 240px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; line-height: 1.6; word-break: break-all; }
+.jx-backup-status { margin: 8px 0 2px; padding: 8px 10px; border-radius: 9px; background: var(--accent-soft); color: var(--accent); font-size: 11.5px; line-height: 1.65; word-break: break-word; }
+.jx-backup-status.is-error { background: transparent; border: 1px dashed var(--line-strong); }
+.jx-backup-restore { display: flex; justify-content: flex-end; margin-top: 10px; }
+.jx-backup-hint { margin: 10px 0 0; font-size: 10.5px; line-height: 1.8; color: var(--text-3); }
+
 /* ---------- Toast ---------- */
 .jx-toast {
   position: fixed;

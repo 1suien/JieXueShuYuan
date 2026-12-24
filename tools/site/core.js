@@ -1,6 +1,6 @@
 /* 戒学书院 · 阅读增强 core.js
-   Shared helpers: settings/themes, data access, progress/bookmarks/history,
-   search-history, scroll memory, settings sheet, toast. ES5 syntax on purpose. */
+   Shared helpers: settings/themes, data access, progress/history, notes,
+   search-history, scroll memory, settings/backup sheets, toast. ES5 syntax on purpose. */
 (function (window, document) {
   'use strict';
 
@@ -64,7 +64,8 @@
     list: '<path d="M4 7h16M4 12h16M4 17h16"/>',
     check: '<path d="M5 12.5l4.2 4.2L19 6.8"/>',
     note: '<path d="M6.5 3.5h8L18 7v13.5H6.5z"/><path d="M14.5 3.5V7H18"/><path d="M9 11h6M9 14.5h4"/>',
-    edit: '<path d="M4 20l4.5-1 10-10a2.12 2.12 0 0 0-3-3l-10 10L4 20z"/><path d="M13.5 6.5l4 4"/>'
+    edit: '<path d="M4 20l4.5-1 10-10a2.12 2.12 0 0 0-3-3l-10 10L4 20z"/><path d="M13.5 6.5l4 4"/>',
+    backup: '<path d="M4 7.2h16v12.3H4z"/><path d="M3 4.2h18v3H3z"/><path d="M9.5 11.6h5"/>'
   };
   JX.icon = function (name, cls) {
     return '<svg class="' + (cls || '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICON_PATHS[name] || '') + '</svg>';
@@ -446,6 +447,10 @@
           '<div><div class="jx-set-label">行距</div><div class="jx-set-sub">行间疏密</div></div>' +
           '<div class="jx-seg">' + lhs + '</div>' +
         '</div>' +
+        '<div class="jx-set-row">' +
+          '<div><div class="jx-set-label">备份与恢复</div><div class="jx-set-sub">导出设置、进度与笔记；换机或重装后恢复</div></div>' +
+          '<button type="button" class="jx-btn jx-btn--ghost jx-btn--sm" data-open-backup>' + JX.icon('backup') + '<span>备份</span></button>' +
+        '</div>' +
         '<p class="jx-sheet-note">设置会自动保存，并对所有文章生效。夜间主题会同时调整首页、书库与搜索页的配色。</p>' +
       '</div>' +
     '</div>';
@@ -460,6 +465,7 @@
   };
 
   JX.openSheet = function () {
+    JX.closeBackup();
     JX.initSheet();
     var b = document.getElementById('jxSheetBackdrop');
     if (!b) return;
@@ -493,6 +499,269 @@
       var dir = parseInt(el.getAttribute('data-size-step'), 10);
       el.disabled = (dir < 0 && s.fontSize <= JX.FONT_MIN) || (dir > 0 && s.fontSize >= JX.FONT_MAX);
     });
+  };
+
+  /* ------------------------------------------------------------------ *
+   * Backup & restore (reading settings / progress / notes)
+   * ------------------------------------------------------------------ */
+  JX.BACKUP_PREFIX = 'JX-BACKUP-1:';
+  var restoreArmed = false;
+  var restoreTimer = null;
+
+  function b64encode(text) {
+    try { return window.btoa(unescape(encodeURIComponent(text))); }
+    catch (e) { return ''; }
+  }
+  function b64decode(text) {
+    try { return decodeURIComponent(escape(window.atob(text))); }
+    catch (e) { return ''; }
+  }
+  function backupStatus(msg, isErr) {
+    var el = document.getElementById('jxBackupStatus');
+    if (!el) return;
+    el.textContent = msg || '';
+    el.hidden = !msg;
+    toggleClass(el, 'is-error', !!isErr);
+  }
+
+  JX.exportBackup = function () {
+    var data = {
+      app: 'jxsy-reader',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      data: {
+        settings: JX.getSettings(),
+        progress: read('progress', {}),
+        last: read('last', null),
+        scroll: read('scroll', {}),
+        notes: JX.notes(),
+        recent: JX.recentSearches()
+      }
+    };
+    var json = '';
+    try { json = JSON.stringify(data); } catch (e) { return ''; }
+    return JX.BACKUP_PREFIX + b64encode(json);
+  };
+
+  JX.parseBackup = function (text) {
+    var t = String(text == null ? '' : text).replace(/\s+/g, '');
+    if (!t) throw new Error('请先粘贴备份码');
+    if (t.indexOf(JX.BACKUP_PREFIX) !== 0) throw new Error('这不是本应用的备份码');
+    var b64 = t.slice(JX.BACKUP_PREFIX.length);
+    if (!b64 || !/^[A-Za-z0-9+/=]+$/.test(b64)) throw new Error('备份码格式不正确');
+    var json = b64decode(b64);
+    if (!json) throw new Error('备份码无法解码');
+    var obj = null;
+    try { obj = JSON.parse(json); } catch (e) { throw new Error('备份内容已损坏'); }
+    if (!obj || obj.app !== 'jxsy-reader' || Number(obj.version) !== 1 || !obj.data || typeof obj.data !== 'object') {
+      throw new Error('备份格式或版本不支持');
+    }
+    return obj;
+  };
+
+  JX.importBackup = function (text) {
+    var obj = JX.parseBackup(text);
+    var d = obj.data, data = JX.data();
+    var rawSettings = (d.settings && typeof d.settings === 'object') ? d.settings : {};
+    var lh = Number(rawSettings.lineHeight);
+    if (!isFinite(lh) || lh < 1.2 || lh > 3) lh = JX.defaultSettings.lineHeight;
+    var settings = {
+      theme: rawSettings.theme && THEME_COLORS[rawSettings.theme] ? rawSettings.theme : JX.defaultSettings.theme,
+      fontSize: clamp(Math.round(Number(rawSettings.fontSize) || JX.defaultSettings.fontSize), JX.FONT_MIN, JX.FONT_MAX),
+      lineHeight: lh
+    };
+    var progress = {};
+    if (d.progress && typeof d.progress === 'object') {
+      Object.keys(d.progress).forEach(function (u) {
+        if (!data.byU[u]) return;
+        var r = d.progress[u];
+        if (!r || typeof r !== 'object') return;
+        var p = clamp(Number(r.p) || 0, 0, 1);
+        var rd = Math.max(0, Math.round(Number(r.read) || 0));
+        if (p >= JX.DONE_P) rd = Math.max(1, rd);
+        progress[u] = { p: p, y: Math.max(0, Math.round(Number(r.y) || 0)), ts: Number(r.ts) || Date.now(), read: rd };
+      });
+    }
+    var scroll = {};
+    if (d.scroll && typeof d.scroll === 'object') {
+      Object.keys(d.scroll).forEach(function (u) {
+        if (!data.byU[u]) return;
+        var s = d.scroll[u];
+        if (!s || typeof s !== 'object') return;
+        scroll[u] = { y: Math.max(0, Math.round(Number(s.y) || 0)), ts: Number(s.ts) || Date.now() };
+      });
+    }
+    var last = null;
+    if (d.last && typeof d.last === 'object' && d.last.u && data.byU[d.last.u]) {
+      last = { u: d.last.u, ts: Number(d.last.ts) || Date.now() };
+    }
+    var notes = [], seen = {};
+    if (Object.prototype.toString.call(d.notes) === '[object Array]') {
+      for (var i = 0; i < d.notes.length && notes.length < 500; i++) {
+        var n = d.notes[i];
+        if (!n || typeof n !== 'object' || !n.u || !data.byU[n.u]) continue;
+        var text = cleanNoteText(n.text);
+        var quote = n.quote ? cleanQuote(n.quote) : '';
+        var start = Math.max(0, Math.round(Number(n.start) || 0));
+        var end = Math.max(0, Math.round(Number(n.end) || 0));
+        if (quote && !(end > start)) quote = '';
+        if (!text && !quote) continue;
+        var id = (typeof n.id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(n.id)) ? n.id : '';
+        if (!id || seen[id]) {
+          do { id = newNoteId(); } while (seen[id]);
+        }
+        seen[id] = 1;
+        var item = { id: id, u: n.u, text: text, ts: Number(n.ts) || Date.now(), p: clamp(Number(n.p) || 0, 0, 1), y: Math.max(0, Math.round(Number(n.y) || 0)) };
+        if (quote) { item.quote = quote; item.start = start; item.end = end; }
+        notes.push(item);
+      }
+    }
+    var recent = [];
+    if (Object.prototype.toString.call(d.recent) === '[object Array]') {
+      for (var j = 0; j < d.recent.length && recent.length < 10; j++) {
+        var q = String(d.recent[j] == null ? '' : d.recent[j]).replace(/^\s+|\s+$/g, '');
+        if (q && recent.indexOf(q) < 0) recent.push(q);
+      }
+    }
+    JX.saveSettings(settings);
+    progressCache = progress;
+    write('progress', progress);
+    if (last) write('last', last); else rawRemove('last');
+    write('scroll', scroll);
+    write('notes', notes);
+    write('recent', recent);
+    return { settings: 1, progress: Object.keys(progress).length, notes: notes.length, scroll: Object.keys(scroll).length };
+  };
+
+  JX.backupHTML = function () {
+    return '<div class="jx-sheet-backdrop" id="jxBackupBackdrop" aria-hidden="true">' +
+      '<div class="jx-sheet jx-backup-sheet" role="dialog" aria-modal="true" aria-label="备份与恢复">' +
+        '<div class="jx-sheet-handle"></div>' +
+        '<div class="jx-sheet-head">' +
+          '<div class="jx-sheet-title">备份与恢复</div>' +
+          '<button type="button" class="jx-sheet-close" data-backup-close aria-label="关闭备份">' + JX.icon('close') + '</button>' +
+        '</div>' +
+        '<p class="jx-backup-desc">备份内容包括阅读设置、阅读进度与记录、笔记与划线、最近搜索。备份码是一段文本，不会上传，也不含书籍正文。</p>' +
+        '<div class="jx-backup-actions">' +
+          '<button type="button" class="jx-btn jx-btn--sm" id="jxBackupCreate">' + JX.icon('backup') + '<span>生成备份</span></button>' +
+          '<button type="button" class="jx-btn jx-btn--ghost jx-btn--sm" id="jxBackupCopy">复制</button>' +
+          '<button type="button" class="jx-btn jx-btn--ghost jx-btn--sm" id="jxBackupPaste">从剪贴板粘贴</button>' +
+        '</div>' +
+        '<textarea id="jxBackupText" class="jx-note-input jx-backup-text" spellcheck="false" autocomplete="off" placeholder="点击「生成备份」得到备份码；恢复时把备份码粘贴到这里。"></textarea>' +
+        '<div class="jx-backup-status" id="jxBackupStatus" hidden></div>' +
+        '<div class="jx-backup-restore">' +
+          '<button type="button" class="jx-btn jx-btn--ghost jx-btn--sm" id="jxBackupRestore">恢复备份</button>' +
+        '</div>' +
+        '<p class="jx-backup-hint">恢复会覆盖本机的阅读设置、阅读进度、记录、笔记和划线；书籍正文不受影响。恢复成功后页面会自动刷新。建议先把备份码保存到微信收藏、备忘录或网盘。</p>' +
+      '</div>' +
+    '</div>';
+  };
+
+  function resetRestore() {
+    restoreArmed = false;
+    if (restoreTimer) { clearTimeout(restoreTimer); restoreTimer = null; }
+    var btn = document.getElementById('jxBackupRestore');
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = '恢复备份';
+      btn.className = 'jx-btn jx-btn--ghost jx-btn--sm';
+    }
+  }
+
+  JX.initBackup = function () {
+    if (document.getElementById('jxBackupBackdrop')) return;
+    var wrap = document.createElement('div');
+    wrap.innerHTML = JX.backupHTML();
+    if (wrap.firstChild) document.body.appendChild(wrap.firstChild);
+    var bd = document.getElementById('jxBackupBackdrop');
+    if (!bd) return;
+    var ta = document.getElementById('jxBackupText');
+    var btnRestore = document.getElementById('jxBackupRestore');
+    JX.on(bd, 'click', function (e) { if (e.target === bd) JX.closeBackup(); });
+    JX.qsa('[data-backup-close]', bd).forEach(function (el) { JX.on(el, 'click', function () { JX.closeBackup(); }); });
+    JX.on(document.getElementById('jxBackupCreate'), 'click', function () {
+      var code = JX.exportBackup();
+      if (!code) { backupStatus('生成备份失败，请检查浏览器存储是否可用。', true); return; }
+      ta.value = code;
+      try { ta.setSelectionRange(0, 0); ta.scrollTop = 0; } catch (e) {}
+      resetRestore();
+      backupStatus('已生成备份（' + code.length + ' 字符，' + JX.progressList().length + ' 条阅读记录、' + JX.noteCount() + ' 条笔记/划线）。点「复制」保存。', false);
+    });
+    JX.on(document.getElementById('jxBackupCopy'), 'click', function () {
+      if (!ta.value) { backupStatus('还没有备份码，请先点「生成备份」。', true); return; }
+      ta.focus();
+      try { ta.select(); } catch (e) {}
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      if (ok) { backupStatus('已复制到剪贴板，请粘贴到安全的地方保存。', false); return; }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(ta.value).then(function () {
+          backupStatus('已复制到剪贴板，请粘贴到安全的地方保存。', false);
+        }, function () {
+          backupStatus('无法自动复制，请长按输入框全选后复制。', true);
+        });
+        return;
+      }
+      backupStatus('当前环境不支持自动复制，请长按输入框全选后复制。', true);
+    });
+    JX.on(document.getElementById('jxBackupPaste'), 'click', function () {
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        navigator.clipboard.readText().then(function (text) {
+          if (!text) { backupStatus('剪贴板里没有内容。', true); return; }
+          ta.value = String(text).replace(/^\s+|\s+$/g, '');
+          resetRestore();
+          backupStatus('已从剪贴板粘贴，点「恢复备份」继续。', false);
+        }, function () {
+          backupStatus('无法读取剪贴板，请长按输入框手动粘贴。', true);
+        });
+        return;
+      }
+      backupStatus('当前环境不支持一键粘贴，请长按输入框手动粘贴。', true);
+    });
+    JX.on(ta, 'input', resetRestore);
+    JX.on(btnRestore, 'click', function () {
+      var text = ta.value;
+      if (!String(text || '').replace(/\s+/g, '')) { backupStatus('请先粘贴备份码。', true); return; }
+      try { JX.parseBackup(text); }
+      catch (e) { backupStatus('备份码无效：' + (e && e.message ? e.message : '无法识别'), true); resetRestore(); return; }
+      if (!restoreArmed) {
+        restoreArmed = true;
+        btnRestore.textContent = '确认覆盖并恢复';
+        btnRestore.className = 'jx-btn jx-btn--sm';
+        backupStatus('将用这个备份覆盖本机数据（设置、进度、记录、笔记、划线）。请再点一次确认。', false);
+        if (restoreTimer) clearTimeout(restoreTimer);
+        restoreTimer = setTimeout(resetRestore, 8000);
+        return;
+      }
+      var res = null;
+      try { res = JX.importBackup(text); }
+      catch (e) { backupStatus('恢复失败：' + (e && e.message ? e.message : '未知错误'), true); resetRestore(); return; }
+      resetRestore();
+      btnRestore.disabled = true;
+      backupStatus('恢复成功：' + res.progress + ' 条阅读记录、' + res.notes + ' 条笔记/划线、' + res.scroll + ' 条滚动记忆。正在刷新…', false);
+      setTimeout(function () { window.location.reload(); }, 650);
+    });
+  };
+
+  JX.openBackup = function () {
+    JX.closeSheet();
+    JX.initBackup();
+    var b = document.getElementById('jxBackupBackdrop');
+    if (!b) return;
+    resetRestore();
+    backupStatus('', false);
+    b.className = 'jx-sheet-backdrop is-show';
+    b.setAttribute('aria-hidden', 'false');
+    document.documentElement.style.overflow = 'hidden';
+  };
+
+  JX.closeBackup = function () {
+    var b = document.getElementById('jxBackupBackdrop');
+    if (!b) return;
+    b.className = 'jx-sheet-backdrop';
+    b.setAttribute('aria-hidden', 'true');
+    if (!document.querySelector('#jxSheetBackdrop.is-show')) document.documentElement.style.overflow = '';
+    resetRestore();
   };
 
   /* ------------------------------------------------------------------ *
@@ -560,6 +829,8 @@
       var t = e.target;
       if (closest(t, '[data-open-settings]')) { e.preventDefault(); JX.openSheet(); return; }
       if (closest(t, '[data-sheet-close]')) { e.preventDefault(); JX.closeSheet(); return; }
+      var ob = closest(t, '[data-open-backup]');
+      if (ob) { e.preventDefault(); JX.closeSheet(); JX.openBackup(); return; }
       var bd = closest(t, '#jxSheetBackdrop');
       if (bd && bd === t) { JX.closeSheet(); return; }
       var sw = closest(t, '[data-theme-swatch]');
@@ -583,6 +854,8 @@
     }, false);
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' || e.keyCode === 27) {
+        var bb = document.getElementById('jxBackupBackdrop');
+        if (bb && hasClass(bb, 'is-show')) { JX.closeBackup(); return; }
         var b = document.getElementById('jxSheetBackdrop');
         if (b && hasClass(b, 'is-show')) JX.closeSheet();
       }
