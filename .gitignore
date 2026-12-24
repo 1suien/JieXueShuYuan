@@ -1,0 +1,21 @@
+# 可再生的构建中间产物
+/extract/
+/work/
+/build/
+/dist/_*.apk
+/dist/_aligned.apk
+*.idsig
+
+# 本地临时测试脚本与截图（测试会用到的截图另存于 docs/screenshots/）
+/tests/shots/
+/tests/lstest.mjs
+/tests/dl-page-test.mjs
+
+# 工作区根目录的原版 APK（受版本控制的副本在 reference/）
+/戒学书院.apk
+
+# 缓存
+__pycache__/
+*.pyc
+node_modules/
+.DS_Store

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="day">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f3ec">
+<meta name="format-detection" content="telephone=no">
+<title>搜索全书 · 戒学书院</title>
+<script>(function(){try{var s=JSON.parse(localStorage.getItem('jx:settings')||'{}');var t=s.theme||'day';var c={day:'#f6f3ec',sepia:'#efe4cf',green:'#e5eee1',night:'#101214'};document.documentElement.setAttribute('data-theme',t);if(s.fontSize)document.documentElement.style.setProperty('--read-size',s.fontSize+'px');if(s.lineHeight)document.documentElement.style.setProperty('--read-lh',s.lineHeight);var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('content',c[t]||c.day);}catch(e){}})();</script>
+<link rel="stylesheet" href="css/jx.css">
+</head>
+<body>
+<!--SPRITE-->
+
+<header class="jx-topbar">
+  <a class="jx-icon-btn" href="../index.html" aria-label="返回书库">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-back" xlink:href="#i-back"></use></svg>
+  </a>
+  <div class="jx-topbar-title">搜索全书</div>
+  <button type="button" class="jx-icon-btn" data-open-settings aria-label="阅读设置">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-settings" xlink:href="#i-settings"></use></svg>
+  </button>
+</header>
+
+<main class="jx-page">
+  <div class="jx-searchbar">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-search" xlink:href="#i-search"></use></svg>
+    <input type="search" id="searchInput" placeholder="搜书名、标题、正文关键词…" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="搜索全书">
+    <button type="button" class="jx-search-clear" id="searchClear" aria-label="清空搜索">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close" xlink:href="#i-close"></use></svg>
+    </button>
+  </div>
+  <p class="jx-search-tip">支持多关键词（用空格分隔）。搜索覆盖书名、文章标题、开头约 600 字正文与关键词；点开文章后会在正文中高亮命中位置。</p>
+
+  <div class="jx-hints" id="searchHints">
+    <div class="jx-hint-row">
+      <div class="jx-hint-label"><span>大家在搜</span></div>
+      <div class="jx-chips" id="hotChips"></div>
+    </div>
+    <div class="jx-hint-row" id="recentRow" hidden>
+      <div class="jx-hint-label"><span>最近搜索</span><button type="button" id="recentClear">清除</button></div>
+      <div class="jx-chips" id="recentChips"></div>
+    </div>
+  </div>
+
+  <div id="searchOut" hidden>
+    <div class="jx-search-summary" id="searchSummary"></div>
+    <div id="bookSection" hidden>
+      <div class="jx-section-label">书库</div>
+      <div class="jx-book-results" id="bookHits"></div>
+    </div>
+    <div id="articleSection" hidden>
+      <div class="jx-section-label">文章</div>
+      <div class="jx-result-list" id="resultList"></div>
+      <div class="jx-more-note" id="moreNote" hidden></div>
+    </div>
+    <div class="jx-empty" id="searchEmpty" hidden>
+      <div class="jx-empty-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-search" xlink:href="#i-search"></use></svg></div>
+      <div class="jx-empty-title">没有找到相关内容</div>
+      <div class="jx-empty-sub">试试更短或更常见的关键词，或者换一种说法。搜索覆盖书名、标题、开头正文与关键词。</div>
+    </div>
+  </div>
+</main>
+
+<script src="js/books-data.js"></script>
+<script src="js/core.js"></script>
+<script src="js/search-index.js"></script>
+<script src="js/search.js"></script>
+</body>
+</html>
