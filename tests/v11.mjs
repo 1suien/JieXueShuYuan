@@ -159,7 +159,8 @@ try {
   // home shortcut + delete from page
   await page.goto(url('index.html'), { waitUntil: 'load' });
   await sleep(350);
-  check('v11 home: four shortcuts', (await page.locator('.jx-shortcut').count()) === 4);
+  check('v11 home: three shortcuts', (await page.locator('.jx-shortcut').count()) === 3);
+  check('v11 home: no bookmark shortcut', (await page.locator('#scBookmarkMeta').count()) === 0);
   check('v11 home: notes meta 1', (await page.textContent('#scNoteMeta')) === '1 条笔记', await page.textContent('#scNoteMeta'));
   await page.click('.jx-shortcut[href*="#notes"]');
   await page.waitForLoadState('load');

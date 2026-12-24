@@ -3,7 +3,7 @@
 """Build the 戒学书院 reading-enhanced web assets into work/base/assets/www.
 
 Reads original article pages from extract/assets/www/html, keeps their body
-content, and writes new shells (reader UI, themes, progress, search, bookmarks).
+content, and writes new shells (reader UI, themes, progress, search, notes).
 All article metadata comes from the generated books-data.js.
 """
 import json
@@ -77,7 +77,7 @@ def article_shell(u, title, code, content):
 <link rel="stylesheet" href="../css/jx.css">
 </head>
 <body class="jx-article" data-u="{esc(u)}">
-{sprite(['back', 'bookmark', 'note', 'home', 'list', 'top', 'chevron'])}
+{sprite(['back', 'note', 'home', 'list', 'top', 'chevron'])}
 
 <header class="jx-topbar jx-topbar--article">
   <button type="button" class="jx-icon-btn" id="btnBack" aria-label="返回">
@@ -87,9 +87,6 @@ def article_shell(u, title, code, content):
   <button type="button" class="jx-icon-btn jx-note-btn" id="btnNotes" aria-label="笔记">
     <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-note" xlink:href="#i-note"></use></svg>
     <span class="jx-note-badge" id="noteBadge" hidden></span>
-  </button>
-  <button type="button" class="jx-icon-btn" id="btnBm" aria-label="加入书签" aria-pressed="false">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bookmark" xlink:href="#i-bookmark"></use></svg>
   </button>
   <button type="button" class="jx-icon-btn jx-aa" data-open-settings aria-label="阅读设置">Aa</button>
   <div class="jx-progress" aria-hidden="true"><i id="progressBar"></i></div>
@@ -103,7 +100,6 @@ def article_shell(u, title, code, content):
   <div class="jx-article-end">
     <div class="jx-quote">{ARTICLE_QUOTE}</div>
     <div class="jx-end-actions">
-      <button type="button" class="jx-btn jx-btn--ghost jx-btn--sm" id="endBmBtn"></button>
       <button type="button" class="jx-btn jx-btn--ghost jx-btn--sm" id="endNoteBtn">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-note" xlink:href="#i-note"></use></svg><span>写笔记</span>
       </button>

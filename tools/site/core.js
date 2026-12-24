@@ -53,7 +53,6 @@
   var ICON_PATHS = {
     back: '<path d="M15 5l-7 7 7 7"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="M20.2 20.2l-3.8-3.8"/>',
-    bookmark: '<path d="M6.5 4.5h11a1 1 0 0 1 1 1V20l-6.5-4.2L5.5 20V5.5a1 1 0 0 1 1-1z"/>',
     settings: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
     home: '<path d="M4 11l8-7 8 7"/><path d="M6.2 9.8V19h11.6V9.8"/>',
     book: '<path d="M12 6.2C10 4.7 7 4.6 4 5.1v13.7c3-.5 6-.4 8 1.1 2-1.5 5-1.6 8-1.1V5.1c-3-.5-6-.4-8 1.1z"/><path d="M12 6.2v13.7"/>',
@@ -266,47 +265,10 @@
   };
 
   /* ------------------------------------------------------------------ *
-   * Bookmarks
-   * ------------------------------------------------------------------ */
-  JX.bookmarks = function () {
-    var a = read('bookmarks', []);
-    return Array.isArray(a) ? a : [];
-  };
-  JX.isBookmarked = function (u) {
-    var a = JX.bookmarks();
-    for (var i = 0; i < a.length; i++) if (a[i] && a[i].u === u) return true;
-    return false;
-  };
-  JX.toggleBookmark = function (u, title) {
-    var a = JX.bookmarks();
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] && a[i].u === u) { a.splice(i, 1); write('bookmarks', a); return false; }
-    }
-    a.unshift({ u: u, t: title || '', ts: Date.now() });
-    if (a.length > 600) a.length = 600;
-    write('bookmarks', a);
-    return true;
-  };
-  JX.removeBookmark = function (u) {
-    var a = JX.bookmarks().filter(function (b) { return b && b.u !== u; });
-    write('bookmarks', a);
-  };
-  JX.bookmarkList = function () {
-    var out = [];
-    JX.bookmarks().forEach(function (b) {
-      if (!b || !b.u) return;
-      var item = JX.article(b.u);
-      if (!item) return;
-      out.push({ u: b.u, ts: Number(b.ts) || 0, item: item });
-    });
-    out.sort(function (a, b) { return b.ts - a.ts; });
-    return out;
-  };
-
-  /* ------------------------------------------------------------------ *
-   * Notes (per-article text notes with reading position)
+   * Notes & highlights (position notes, highlighted quotes, quote notes)
    * ------------------------------------------------------------------ */
   JX.NOTE_MAX = 2000;
+  JX.QUOTE_MAX = 800;
   JX.notes = function () {
     var a = read('notes', []);
     return Array.isArray(a) ? a : [];
@@ -314,17 +276,29 @@
   function cleanNoteText(text) {
     return String(text == null ? '' : text).replace(/\r\n?/g, '\n').replace(/^\s+|\s+$/g, '').slice(0, JX.NOTE_MAX);
   }
+  function cleanQuote(text) {
+    return String(text == null ? '' : text).replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '').slice(0, JX.QUOTE_MAX);
+  }
   function newNoteId() {
     return 'n' + Date.now().toString(36) + Math.floor(Math.random() * 1679616).toString(36);
   }
-  JX.addNote = function (u, text, pos) {
+  JX.addNote = function (u, text, pos, extra) {
     text = cleanNoteText(text);
-    if (!u || !text) return null;
+    var quote = extra && extra.quote ? cleanQuote(extra.quote) : '';
+    var start = extra ? Math.max(0, Math.round(Number(extra.start) || 0)) : 0;
+    var end = extra ? Math.max(0, Math.round(Number(extra.end) || 0)) : 0;
+    if (quote && !(end > start)) { quote = ''; start = 0; end = 0; }
+    if (!u || (!text && !quote)) return null;
     var a = JX.notes();
     var note = { id: newNoteId(), u: u, text: text, ts: Date.now(), p: 0, y: 0 };
     if (pos) {
       note.p = clamp(Number(pos.p) || 0, 0, 1);
       note.y = Math.max(0, Math.round(Number(pos.y) || 0));
+    }
+    if (quote) {
+      note.quote = quote;
+      note.start = start;
+      note.end = end;
     }
     a.unshift(note);
     if (a.length > 500) a.length = 500;
@@ -333,10 +307,16 @@
   };
   JX.updateNote = function (id, text) {
     text = cleanNoteText(text);
-    if (!id || !text) return null;
+    if (!id) return null;
     var a = JX.notes(), found = null;
     for (var i = 0; i < a.length; i++) {
-      if (a[i] && a[i].id === id) { a[i].text = text; a[i].ts = Date.now(); found = a[i]; break; }
+      if (a[i] && a[i].id === id) {
+        if (!text && !a[i].quote) return null;
+        a[i].text = text;
+        a[i].ts = Date.now();
+        found = a[i];
+        break;
+      }
     }
     if (found) write('notes', a);
     return found;
@@ -357,7 +337,7 @@
       if (!n || !n.id || !n.u) return;
       var item = JX.article(n.u);
       if (!item) return;
-      out.push({ id: n.id, u: n.u, text: String(n.text || ''), ts: Number(n.ts) || 0, p: Number(n.p) || 0, y: Number(n.y) || 0, item: item });
+      out.push({ id: n.id, u: n.u, text: String(n.text || ''), ts: Number(n.ts) || 0, p: Number(n.p) || 0, y: Number(n.y) || 0, quote: String(n.quote || ''), start: Number(n.start) || 0, end: Number(n.end) || 0, item: item });
     });
     out.sort(function (a, b) { return b.ts - a.ts; });
     return out;

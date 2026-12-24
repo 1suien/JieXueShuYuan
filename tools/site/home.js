@@ -57,11 +57,10 @@
   }
 
   function renderShortcuts() {
-    var bm = JX.bookmarkList().length;
     var hist = JX.progressList().length;
     var notes = JX.noteList().length;
-    $('#scBookmarkMeta').textContent = bm ? bm + ' 条书签' : '暂无书签';
-    $('#scHistoryMeta').textContent = hist ? hist + ' 条记录' : '暂无记录';
+    var hm = $('#scHistoryMeta');
+    if (hm) hm.textContent = hist ? hist + ' 条记录' : '暂无记录';
     var nm = $('#scNoteMeta');
     if (nm) nm.textContent = notes ? notes + ' 条笔记' : '暂无笔记';
   }

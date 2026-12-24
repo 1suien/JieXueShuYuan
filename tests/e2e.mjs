@@ -100,14 +100,11 @@ check('scroll: read state text', st1.state.indexOf('已读') === 0, st1.state);
 check('scroll: to-top shown', st1.top.includes('is-show'));
 await shot('06-article-scrolled');
 
-// bookmark
-await page.click('#btnBm');
-await sleep(300);
-check('bookmark: stored', await page.evaluate(() => JX.isBookmarked('039/002.html')));
-check('bookmark: top button on', (await page.getAttribute('#btnBm', 'class')).includes('is-on'));
-check('bookmark: end button on', (await page.getAttribute('#endBmBtn', 'class')).includes('is-on'));
-check('bookmark: toast', await page.locator('.jx-toast.is-show').count() === 1);
-await shot('07-article-bookmarked');
+// bookmarks feature removed (v1.2)
+check('bookmarks removed: no top bookmark button', await page.locator('#btnBm').count() === 0);
+check('bookmarks removed: no end bookmark button', await page.locator('#endBmBtn').count() === 0);
+check('bookmarks removed: no bookmark API', await page.evaluate(() => typeof JX.bookmarkList === 'undefined' && typeof JX.toggleBookmark === 'undefined'));
+check('notes button shown with no notes', await page.locator('#btnNotes').count() === 1 && await page.evaluate(() => document.querySelector('#noteBadge').hidden));
 
 // back -> gallery -> home
 await page.click('#btnBack');
@@ -119,8 +116,10 @@ await sleep(300);
 check('home: hero visible after reading', await page.locator('#hero').isVisible());
 check('home: hero title', (await page.locator('#heroTitle').textContent()).includes('戒色初期到突破百天'));
 check('home: hero link resume', (await page.getAttribute('#heroBtn', 'href')).includes('?resume=1'));
-check('home: bookmark shortcut meta', (await page.locator('#scBookmarkMeta').textContent()) === '1 条书签');
+check('home: three shortcuts', (await page.locator('.jx-shortcut').count()) === 3);
+check('home: no bookmark shortcut', (await page.locator('#scBookmarkMeta').count()) === 0);
 check('home: history shortcut meta', (await page.locator('#scHistoryMeta').textContent()) === '1 条记录');
+check('home: notes shortcut meta empty', (await page.locator('#scNoteMeta').textContent()) === '暂无笔记');
 check('home: book card in-progress label', (await page.locator('#bookGrid a[href="#Gallery039"]').textContent()).includes('在读'));
 await shot('08-home-hero');
 
@@ -128,9 +127,9 @@ await shot('08-home-hero');
 await page.click('#heroBtn');
 await page.waitForFunction(() => document.body.getAttribute('data-u') === '039/002.html');
 await sleep(900);
-const resumed = await page.evaluate(() => ({ y: window.pageYOffset, p: JX.getProgress('039/002.html').p, on: document.getElementById('btnBm').className }));
+const resumed = await page.evaluate(() => ({ y: window.pageYOffset, p: JX.getProgress('039/002.html').p }));
 check('resume: scroll restored', resumed.y > 500, JSON.stringify(resumed));
-check('resume: bookmark state on', resumed.on.includes('is-on'));
+check('resume: no bookmark button', await page.locator('#btnBm').count() === 0);
 
 // ---------- search ----------
 await page.goto(BASE + 'html/search.html');
@@ -159,32 +158,27 @@ check('search->article: first mark', hl.first);
 check('search->article: scrolled to match', hl.y > 0, 'y=' + hl.y);
 await shot('10-article-highlight');
 
-// ---------- bookmarks page ----------
-await page.goto(BASE + 'html/bookmarks.html');
-await page.waitForSelector('#bmList');
+// ---------- records & notes page ----------
+await page.goto(BASE + 'html/bookmarks.html#history');
+await page.waitForSelector('#histList');
 await sleep(300);
-check('bookmarks: 1 item', await page.locator('#bmList .jx-bm').count() === 1);
-check('bookmarks: count badge', (await page.locator('#bmCount').textContent()) === '1');
-await shot('11-bookmarks');
-await page.click('[data-bm-tab="history"]');
-await sleep(300);
+check('records page: two tabs', (await page.locator('.jx-tabs .jx-tab').count()) === 2);
+check('records page: no bookmark tab', (await page.locator('[data-bm-tab="bookmarks"]').count()) === 0);
+check('records page: history tab active', await page.evaluate(() => document.querySelector('[data-bm-tab="history"]').classList.contains('is-on') && !document.querySelector('#histPanel').hidden));
 const histN = await page.locator('#histList .jx-bm').count();
 check('history: entries >= 2', histN >= 2, 'n=' + histN);
 check('history: clear button visible', await page.locator('#clearHistory').isVisible());
-await shot('12-history');
+await shot('11-history');
 await page.click('#clearHistory');
 check('history: two-step arm', (await page.locator('#clearHistory').textContent()) === '再点一次确认清空');
 await page.click('#clearHistory');
 await sleep(300);
 check('history: cleared', await page.evaluate(() => JX.progressList().length === 0));
 check('history: empty state visible', await page.locator('#histEmpty').isVisible());
-check('bookmarks: survive history clear', await page.evaluate(() => JX.bookmarkList().length === 1));
-await page.click('[data-bm-tab="bookmarks"]');
-await sleep(200);
-await page.click('#bmList .jx-bm-del');
-await sleep(300);
-check('bookmarks: delete works', await page.evaluate(() => JX.bookmarkList().length === 0));
-check('bookmarks: empty state visible', await page.locator('#bmEmpty').isVisible());
+await page.click('[data-bm-tab="notes"]');
+await sleep(250);
+check('notes tab: empty state visible', await page.locator('#noteEmptyPage').isVisible());
+await shot('12-notes-empty');
 
 // ---------- persistence & theme on article ----------
 await page.evaluate(() => JX.saveSettings({ theme: 'sepia', fontSize: 24, lineHeight: 2.15 }));
