@@ -63,7 +63,9 @@
     clock: '<circle cx="12" cy="12" r="8"/><path d="M12 7.6V12l3 2"/>',
     top: '<path d="M12 19V5M6 11l6-6 6 6"/>',
     list: '<path d="M4 7h16M4 12h16M4 17h16"/>',
-    check: '<path d="M5 12.5l4.2 4.2L19 6.8"/>'
+    check: '<path d="M5 12.5l4.2 4.2L19 6.8"/>',
+    note: '<path d="M6.5 3.5h8L18 7v13.5H6.5z"/><path d="M14.5 3.5V7H18"/><path d="M9 11h6M9 14.5h4"/>',
+    edit: '<path d="M4 20l4.5-1 10-10a2.12 2.12 0 0 0-3-3l-10 10L4 20z"/><path d="M13.5 6.5l4 4"/>'
   };
   JX.icon = function (name, cls) {
     return '<svg class="' + (cls || '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICON_PATHS[name] || '') + '</svg>';
@@ -192,6 +194,7 @@
     }
     return progressCache;
   }
+  JX.DONE_P = 0.9; // 单篇读到 90% 即记为已读完（与阅读器状态一致）
   JX.getProgress = function (u) {
     var v = progressAll()[u];
     return (v && typeof v === 'object') ? v : null;
@@ -202,10 +205,33 @@
     if (data.p != null) rec.p = clamp(Number(data.p) || 0, 0, 1);
     if (data.y != null) rec.y = Math.max(0, Math.round(Number(data.y) || 0));
     if (data.read != null) rec.read = Math.max(0, Math.round(Number(data.read) || 0));
+    // 一旦读完，read 标记保持（重新打开或往回翻都不会掉）
+    if ((Number(rec.p) || 0) >= JX.DONE_P) rec.read = Math.max(1, Number(rec.read) || 0);
     rec.ts = Date.now();
     all[u] = rec;
     write('progress', all);
     return rec;
+  };
+  JX.isRead = function (u) {
+    var r = JX.getProgress(u);
+    if (!r) return false;
+    return (Number(r.read) || 0) > 0 || (Number(r.p) || 0) >= JX.DONE_P;
+  };
+  // 整本书的阅读情况：done = 已读完篇数；finished = 全书读完
+  JX.bookState = function (code) {
+    var book = (code && typeof code === 'object') ? code : JX.book(code);
+    var out = { total: 0, done: 0, started: 0, sum: 0, finished: false };
+    if (!book) return out;
+    out.total = book.count;
+    book.articles.forEach(function (a) {
+      var p = JX.getProgress(a.u);
+      var pct = p ? (Number(p.p) || 0) : 0;
+      var read = JX.isRead(a.u);
+      if (read) out.done++;
+      if (read || pct > 0.02) { out.started++; out.sum += read ? 1 : pct; }
+    });
+    out.finished = out.total > 0 && out.done >= out.total;
+    return out;
   };
   JX.progressList = function () {
     var all = progressAll(), out = [];
@@ -214,7 +240,7 @@
       var r = all[u] || {};
       var item = JX.article(u);
       if (!item) continue;
-      out.push({ u: u, p: Number(r.p) || 0, y: Number(r.y) || 0, ts: Number(r.ts) || 0, read: Number(r.read) || 0, item: item });
+      out.push({ u: u, p: Number(r.p) || 0, y: Number(r.y) || 0, ts: Number(r.ts) || 0, read: Number(r.read) || 0, done: JX.isRead(u), item: item });
     }
     out.sort(function (a, b) { return b.ts - a.ts; });
     return out;
@@ -275,6 +301,73 @@
     });
     out.sort(function (a, b) { return b.ts - a.ts; });
     return out;
+  };
+
+  /* ------------------------------------------------------------------ *
+   * Notes (per-article text notes with reading position)
+   * ------------------------------------------------------------------ */
+  JX.NOTE_MAX = 2000;
+  JX.notes = function () {
+    var a = read('notes', []);
+    return Array.isArray(a) ? a : [];
+  };
+  function cleanNoteText(text) {
+    return String(text == null ? '' : text).replace(/\r\n?/g, '\n').replace(/^\s+|\s+$/g, '').slice(0, JX.NOTE_MAX);
+  }
+  function newNoteId() {
+    return 'n' + Date.now().toString(36) + Math.floor(Math.random() * 1679616).toString(36);
+  }
+  JX.addNote = function (u, text, pos) {
+    text = cleanNoteText(text);
+    if (!u || !text) return null;
+    var a = JX.notes();
+    var note = { id: newNoteId(), u: u, text: text, ts: Date.now(), p: 0, y: 0 };
+    if (pos) {
+      note.p = clamp(Number(pos.p) || 0, 0, 1);
+      note.y = Math.max(0, Math.round(Number(pos.y) || 0));
+    }
+    a.unshift(note);
+    if (a.length > 500) a.length = 500;
+    write('notes', a);
+    return note;
+  };
+  JX.updateNote = function (id, text) {
+    text = cleanNoteText(text);
+    if (!id || !text) return null;
+    var a = JX.notes(), found = null;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] && a[i].id === id) { a[i].text = text; a[i].ts = Date.now(); found = a[i]; break; }
+    }
+    if (found) write('notes', a);
+    return found;
+  };
+  JX.removeNote = function (id) {
+    var a = JX.notes().filter(function (n) { return n && n.id !== id; });
+    write('notes', a);
+  };
+  JX.noteById = function (id) {
+    if (!id) return null;
+    var a = JX.notes();
+    for (var i = 0; i < a.length; i++) if (a[i] && a[i].id === id) return a[i];
+    return null;
+  };
+  JX.noteList = function () {
+    var out = [];
+    JX.notes().forEach(function (n) {
+      if (!n || !n.id || !n.u) return;
+      var item = JX.article(n.u);
+      if (!item) return;
+      out.push({ id: n.id, u: n.u, text: String(n.text || ''), ts: Number(n.ts) || 0, p: Number(n.p) || 0, y: Number(n.y) || 0, item: item });
+    });
+    out.sort(function (a, b) { return b.ts - a.ts; });
+    return out;
+  };
+  JX.notesFor = function (u) {
+    return JX.noteList().filter(function (n) { return n.u === u; });
+  };
+  JX.noteCount = function (u) {
+    if (u) return JX.notesFor(u).length;
+    return JX.noteList().length;
   };
 
   /* ------------------------------------------------------------------ *

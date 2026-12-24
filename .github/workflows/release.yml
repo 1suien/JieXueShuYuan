@@ -29,7 +29,8 @@ jobs:
         run: |
           set -euo pipefail
           APK="dist/戒学书院-1.0-阅读增强.apk"
-          ASSET="JieXueShuYuan-1.0-reader.apk"
+          VERSION="${TAG#v}"
+          ASSET="JieXueShuYuan-${VERSION}.apk"
           NOTES="docs/RELEASE-${TAG}.md"
           TITLE="戒学书院 1.0 阅读增强版（${TAG}）"
           if [ ! -f "$APK" ]; then echo "::error::缺少 $APK"; exit 1; fi

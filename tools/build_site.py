@@ -77,13 +77,17 @@ def article_shell(u, title, code, content):
 <link rel="stylesheet" href="../css/jx.css">
 </head>
 <body class="jx-article" data-u="{esc(u)}">
-{sprite(['back', 'bookmark', 'home', 'list', 'top', 'chevron'])}
+{sprite(['back', 'bookmark', 'note', 'home', 'list', 'top', 'chevron'])}
 
 <header class="jx-topbar jx-topbar--article">
   <button type="button" class="jx-icon-btn" id="btnBack" aria-label="返回">
     <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-back" xlink:href="#i-back"></use></svg>
   </button>
   <div class="jx-topbar-title" id="topTitle"></div>
+  <button type="button" class="jx-icon-btn jx-note-btn" id="btnNotes" aria-label="笔记">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-note" xlink:href="#i-note"></use></svg>
+    <span class="jx-note-badge" id="noteBadge" hidden></span>
+  </button>
   <button type="button" class="jx-icon-btn" id="btnBm" aria-label="加入书签" aria-pressed="false">
     <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bookmark" xlink:href="#i-bookmark"></use></svg>
   </button>
@@ -100,6 +104,9 @@ def article_shell(u, title, code, content):
     <div class="jx-quote">{ARTICLE_QUOTE}</div>
     <div class="jx-end-actions">
       <button type="button" class="jx-btn jx-btn--ghost jx-btn--sm" id="endBmBtn"></button>
+      <button type="button" class="jx-btn jx-btn--ghost jx-btn--sm" id="endNoteBtn">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-note" xlink:href="#i-note"></use></svg><span>写笔记</span>
+      </button>
       <a class="jx-btn jx-btn--ghost jx-btn--sm" id="endHome" href="../../index.html#Gallery{esc(code)}">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-home" xlink:href="#i-home"></use></svg><span>返回书库</span>
       </a>

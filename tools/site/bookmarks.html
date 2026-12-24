@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f6f3ec">
 <meta name="format-detection" content="telephone=no">
-<title>书签与记录 · 戒学书院</title>
+<title>书签 · 记录 · 笔记 · 戒学书院</title>
 <script>(function(){try{var s=JSON.parse(localStorage.getItem('jx:settings')||'{}');var t=s.theme||'day';var c={day:'#f6f3ec',sepia:'#efe4cf',green:'#e5eee1',night:'#101214'};document.documentElement.setAttribute('data-theme',t);if(s.fontSize)document.documentElement.style.setProperty('--read-size',s.fontSize+'px');if(s.lineHeight)document.documentElement.style.setProperty('--read-lh',s.lineHeight);var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('content',c[t]||c.day);}catch(e){}})();</script>
 <link rel="stylesheet" href="css/jx.css">
 </head>
@@ -16,7 +16,7 @@
   <a class="jx-icon-btn" href="../index.html" aria-label="返回书库">
     <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-back" xlink:href="#i-back"></use></svg>
   </a>
-  <div class="jx-topbar-title">书签与记录</div>
+  <div class="jx-topbar-title">书签 · 记录 · 笔记</div>
   <button type="button" class="jx-icon-btn" data-open-settings aria-label="阅读设置">
     <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-settings" xlink:href="#i-settings"></use></svg>
   </button>
@@ -26,6 +26,7 @@
   <div class="jx-tabs" role="tablist">
     <button type="button" class="jx-tab is-on" data-bm-tab="bookmarks" role="tab" aria-selected="true">书签 <span class="n" id="bmCount">0</span></button>
     <button type="button" class="jx-tab" data-bm-tab="history" role="tab" aria-selected="false">阅读记录 <span class="n" id="histCount">0</span></button>
+    <button type="button" class="jx-tab" data-bm-tab="notes" role="tab" aria-selected="false">笔记 <span class="n" id="noteCount">0</span></button>
   </div>
 
   <section id="bmPanel" role="tabpanel">
@@ -51,6 +52,18 @@
       </div>
     </div>
     <button type="button" class="jx-btn jx-btn--ghost jx-btn--sm jx-history-clear" id="clearHistory" hidden>清空阅读记录</button>
+  </section>
+
+  <section id="notePanel" role="tabpanel" hidden>
+    <div class="jx-bm-list" id="noteListPage"></div>
+    <div class="jx-empty" id="noteEmptyPage" hidden>
+      <div class="jx-empty-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-note" xlink:href="#i-note"></use></svg></div>
+      <div class="jx-empty-title">还没有笔记</div>
+      <div class="jx-empty-sub">阅读时点击右上角的笔记图标，可以随时记下想法和要点；笔记会保存阅读位置，点开就能回到原处。</div>
+      <div class="jx-empty-actions">
+        <a class="jx-btn jx-btn--ghost jx-btn--sm" href="../index.html">去书库看看</a>
+      </div>
+    </div>
   </section>
 </main>
 

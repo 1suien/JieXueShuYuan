@@ -308,7 +308,7 @@ html[data-theme="night"] .jx-btn { color: #1b1712; }
 .jx-hero-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 15px; }
 .jx-hero-actions .jx-btn { position: relative; z-index: 1; }
 
-.jx-shortcuts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0 0 22px; }
+.jx-shortcuts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 0 0 22px; }
 .jx-shortcut {
   display: flex;
   align-items: center;
@@ -380,6 +380,8 @@ html[data-theme="night"] .jx-btn { color: #1b1712; }
 .jx-book-read { color: var(--accent); font-weight: 600; }
 .jx-book-bar { height: 2px; margin-top: 2px; border-radius: 999px; overflow: hidden; background: var(--bg-soft); }
 .jx-book-bar i { display: block; height: 100%; width: var(--p, 0%); border-radius: inherit; background: var(--accent); }
+.jx-book.is-done { border-color: var(--accent); background: linear-gradient(160deg, var(--bg-elev) 0%, var(--accent-soft) 100%); }
+.jx-book-bar--done i { background: var(--accent); }
 
 .jx-home-foot {
   margin-top: 28px;
@@ -453,6 +455,23 @@ html[data-theme="night"] .jx-btn { color: #1b1712; }
 .jx-art-badge { display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 600; color: var(--accent); }
 .jx-art-badge--done { color: var(--text-2); }
 .jx-art-badge .jx-ico-12 { width: 11px; height: 11px; fill: currentColor; }
+.jx-ico-12 { flex: 0 0 auto; width: 12px; height: 12px; vertical-align: -0.1em; }
+.jx-done-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.65;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+html[data-theme="night"] .jx-done-mark { color: #1b1712; }
+.jx-done-mark .jx-ico-12 { width: 10px; height: 10px; }
 .jx-art-chev { flex: 0 0 auto; width: 16px; height: 16px; color: var(--text-3); }
 
 .jx-empty { padding: 42px 16px; text-align: center; color: var(--text-2); font-size: 13px; }
@@ -630,7 +649,9 @@ html[data-theme="night"] .jx-btn { color: #1b1712; }
 }
 .jx-bm-del svg { width: 17px; height: 17px; }
 .jx-bm-del:active { background: var(--bg-soft); color: var(--accent); }
+.jx-bm-del.is-armed { background: var(--accent-soft); color: var(--accent); }
 .jx-history-clear { display: flex; margin: 16px auto 0; }
+.jx-note-row-text { font-size: 14.5px; line-height: 1.7; color: var(--text); white-space: pre-wrap; word-break: break-word; }
 
 /* ---------- Article reader ---------- */
 body.jx-article { background: var(--read-bg); color: var(--read-text); }
@@ -798,6 +819,88 @@ body.jx-article { background: var(--read-bg); color: var(--read-text); }
 .jx-seg button.is-on { background: var(--bg-elev); color: var(--text); font-weight: 600; box-shadow: var(--shadow-sm); }
 .jx-sheet-note { margin: 12px 0 0; font-size: 11px; line-height: 1.8; color: var(--text-3); }
 
+/* ---------- Reader notes ---------- */
+.jx-note-btn { position: relative; }
+.jx-note-badge {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  border: 2px solid var(--topbar);
+  box-sizing: content-box;
+  pointer-events: none;
+}
+html[data-theme="night"] .jx-note-badge { color: #1b1712; }
+.jx-note-anchor { margin: 4px 0 10px; font-size: 11px; line-height: 1.6; color: var(--text-3); }
+.jx-note-editor {
+  padding: 10px;
+  border-radius: 14px;
+  background: var(--bg-soft);
+  border: 1px solid var(--line);
+}
+.jx-note-input {
+  display: block;
+  width: 100%;
+  min-height: 82px;
+  max-height: 200px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg-elev);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.65;
+  outline: none;
+  resize: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.jx-note-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.jx-note-input::placeholder { color: var(--text-3); }
+.jx-note-editor-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.jx-note-counter { margin-right: auto; font-size: 10.5px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.jx-note-editing { font-size: 10.5px; font-weight: 600; color: var(--accent); }
+.jx-note-list { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.jx-note-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 11px 4px 11px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--bg-elev);
+}
+.jx-note-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; text-align: left; }
+.jx-note-text { display: block; font-size: 13.5px; line-height: 1.65; color: var(--text); white-space: pre-wrap; word-break: break-word; }
+.jx-note-meta { display: block; font-size: 10.5px; color: var(--text-3); }
+.jx-note-actions { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 1px; }
+.jx-note-act {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  color: var(--text-3);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.jx-note-act svg { width: 16px; height: 16px; }
+.jx-note-act:active { background: var(--bg-soft); color: var(--accent); }
+.jx-note-act.is-armed { background: var(--accent-soft); color: var(--accent); }
+.jx-note-empty { padding: 18px 6px 6px; text-align: center; font-size: 11.5px; line-height: 1.8; color: var(--text-3); }
+
 /* ---------- Toast ---------- */
 .jx-toast {
   position: fixed;
@@ -834,7 +937,7 @@ html[data-theme="day"] .jx-toast-action { color: #ffd79a; }
   .jx-hero-card { padding: 24px 26px 22px; }
   .jx-hero-title { font-size: 25px; }
   .jx-book-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
-  .jx-shortcuts { gap: 12px; }
+  .jx-shortcuts { grid-template-columns: repeat(4, 1fr); gap: 12px; }
   .jx-shortcut { padding: 13px 14px; }
   .jx-sheet { max-width: 560px; }
   .jx-bottombar { max-width: 620px; margin: 0 auto; border-radius: 16px 16px 0 0; border-left: 1px solid var(--line); border-right: 1px solid var(--line); }

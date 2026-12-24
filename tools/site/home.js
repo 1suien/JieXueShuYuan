@@ -7,6 +7,11 @@
   var filterTimer = null;
 
   function link(u) { return 'html/' + u; }
+  function linkInProgress(u) {
+    var p = JX.getProgress(u);
+    return link(u) + (p && (Number(p.p) || 0) > 0.02 && !JX.isRead(u) ? '?resume=1' : '');
+  }
+  var CHECK = '<svg class="jx-ico-12" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check" xlink:href="#i-check"></use></svg>';
 
   /* ---------------- home ---------------- */
   function renderHome() {
@@ -15,24 +20,18 @@
 
     var html = '';
     d.books.forEach(function (book) {
-      var done = 0, started = 0, sum = 0;
-      book.articles.forEach(function (a) {
-        var p = JX.getProgress(a.u);
-        if (!p) return;
-        var pct = Number(p.p) || 0;
-        if (pct >= 0.85) done++;
-        if (pct > 0.02) { started++; sum += pct; }
-      });
+      var st = JX.bookState(book);
       var label = '';
-      if (done >= book.count && book.count > 0) label = '已读完';
-      else if (done > 0) label = '已读 ' + done + ' 篇';
-      else if (started > 0) label = '在读';
-      var bar = started > 0 ? '<div class="jx-book-bar"><i style="--p:' + Math.min(100, Math.round(sum / Math.max(1, book.count) * 100)) + '%"></i></div>' : '';
+      if (st.finished) label = '<span class="jx-done-mark">' + CHECK + '已读完</span>';
+      else if (st.done > 0) label = '<span class="jx-book-read">已读 ' + st.done + ' 篇</span>';
+      else if (st.started > 0) label = '<span class="jx-book-read">在读</span>';
+      var barPct = st.finished ? 100 : Math.min(100, Math.round(st.sum / Math.max(1, book.count) * 100));
+      var bar = st.started > 0 ? '<div class="jx-book-bar' + (st.finished ? ' jx-book-bar--done' : '') + '"><i style="--p:' + barPct + '%"></i></div>' : '';
 
-      html += '<a class="jx-book" href="#Gallery' + book.code + '">' +
+      html += '<a class="jx-book' + (st.finished ? ' is-done' : '') + '" href="#Gallery' + book.code + '">' +
         '<div class="jx-book-name">' + JX.esc(book.name) + '</div>' +
         '<div class="jx-book-meta"><span>' + book.count + ' 篇</span>' +
-        (label ? '<span class="jx-book-read">' + JX.esc(label) + '</span>' : '') +
+        label +
         '</div>' + bar + '</a>';
     });
     $('#bookGrid').innerHTML = html;
@@ -60,8 +59,11 @@
   function renderShortcuts() {
     var bm = JX.bookmarkList().length;
     var hist = JX.progressList().length;
+    var notes = JX.noteList().length;
     $('#scBookmarkMeta').textContent = bm ? bm + ' 条书签' : '暂无书签';
     $('#scHistoryMeta').textContent = hist ? hist + ' 条记录' : '暂无记录';
+    var nm = $('#scNoteMeta');
+    if (nm) nm.textContent = notes ? notes + ' 条笔记' : '暂无笔记';
   }
 
   /* ---------------- gallery ---------------- */
@@ -81,28 +83,26 @@
       for (var i = 0; i < terms.length; i++) if (title.indexOf(terms[i]) < 0) return false;
       return true;
     });
-    var done = 0;
-    book.articles.forEach(function (a) {
-      var p = JX.getProgress(a.u);
-      if (p && (Number(p.p) || 0) >= 0.85) done++;
-    });
+    var st = JX.bookState(book);
     var count = terms.length
       ? '找到 ' + list.length + ' 篇 / 共 ' + book.count + ' 篇'
-      : '共 ' + book.count + ' 篇' + (done ? ' · 已读 ' + done + ' 篇' : '');
-    $('#galleryCount').textContent = count;
+      : '共 ' + book.count + ' 篇';
+    if (!st.finished && st.done) count += ' · 已读 ' + st.done + ' 篇';
+    $('#galleryCount').innerHTML = JX.esc(count) + (st.finished ? ' <span class="jx-done-mark">' + CHECK + '已读完</span>' : '');
 
     var html = '';
     list.forEach(function (a) {
       var p = JX.getProgress(a.u);
       var pct = p ? (Number(p.p) || 0) : 0;
+      var read = JX.isRead(a.u);
       var badge = '';
-      if (pct >= 0.85) {
-        badge = '<span class="jx-art-badge jx-art-badge--done"><svg class="jx-ico-12" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check" xlink:href="#i-check"></use></svg>已读</span>';
+      if (read) {
+        badge = '<span class="jx-art-badge jx-art-badge--done">' + CHECK + '已读完</span>';
       } else if (pct > 0.02) {
         badge = '<span class="jx-art-badge">在读 ' + JX.pct(pct) + '</span>';
       }
       var n = a.idx - book.articles[0].idx + 1;
-      html += '<a class="jx-art-row" href="' + link(a.u) + '">' +
+      html += '<a class="jx-art-row" href="' + linkInProgress(a.u) + '">' +
         '<div class="jx-art-main">' +
           '<div class="jx-art-title">' + JX.esc(a.title) + '</div>' +
           '<div class="jx-art-sub"><span>第 ' + n + ' 篇</span>' + badge + '</div>' +
