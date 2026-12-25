@@ -6,7 +6,7 @@
 
   var JX = window.JX = window.JX || {};
   var PREFIX = 'jx:';
-  JX.APP_VERSION = '1.5.1-reader';
+  JX.APP_VERSION = '1.6.0-reader';
 
   /* ------------------------------------------------------------------ *
    * Small helpers
@@ -455,7 +455,7 @@
           '<button type="button" class="jx-btn jx-btn--ghost jx-btn--sm" data-update-check>' + JX.icon('update') + '<span data-update-label>检查更新</span></button>' +
         '</div>' +
         '<div class="jx-set-row">' +
-          '<div><div class="jx-set-label">自动弹窗提醒</div><div class="jx-set-sub">有新版时自动提醒，不自动下载或安装</div></div>' +
+          '<div><div class="jx-set-label">自动弹窗提醒</div><div class="jx-set-sub">每次进入软件自动检查，有新版本时弹窗提醒</div></div>' +
           '<button type="button" class="jx-switch" role="switch" aria-checked="true" aria-label="自动提醒更新" data-update-auto><i></i></button>' +
         '</div>' +
         '<div class="jx-update-status" id="jxUpdateStatus" role="status" hidden></div>' +
@@ -463,7 +463,7 @@
           '<div><div class="jx-set-label">备份与恢复</div><div class="jx-set-sub">导出设置、进度与笔记；换机或重装后恢复</div></div>' +
           '<button type="button" class="jx-btn jx-btn--ghost jx-btn--sm" data-open-backup>' + JX.icon('backup') + '<span>备份</span></button>' +
         '</div>' +
-        '<p class="jx-sheet-note">设置会自动保存，并对所有文章生效。夜间主题会同时调整首页、书库与搜索页的配色。更新检查只读取版本信息（经免 VPN 镜像，不上传阅读数据）；关闭「自动弹窗提醒」后仍可手动检查。</p>' +
+        '<p class="jx-sheet-note">设置会自动保存，并对所有文章生效。夜间主题会同时调整首页、书库与搜索页的配色。进入软件时会自动检查更新（每次启动一次）；应用内下载仅在前台进行，不自动安装。关闭「自动弹窗提醒」后仍可手动检查。</p>' +
       '</div>' +
     '</div>';
   };
@@ -784,12 +784,13 @@
   };
 
   /* ------------------------------------------------------------------ *
-   * Update push (version feed, settings row, update dialog)
+   * Update push + in-app update
    * Feed: docs/updates.json on main, read through no-VPN mirrors first.
+   * In-app download/install goes through the native UpdatePlugin.
    * ------------------------------------------------------------------ */
   JX.UPDATE_APP_ID = 'jxsy-reader';
-  JX.UPDATE_INTERVAL = 6 * 60 * 60 * 1000;
-  JX.UPDATE_SNOOZE = 24 * 60 * 60 * 1000;
+  JX.UPDATE_SNOOZE_KEY = 'jx.update.snooze';
+  JX.UPDATE_LAUNCH_KEY = 'jx.update.launch';
   JX.UPDATE_TIMEOUT = 5200;
   JX.UPDATE_FEEDS = [
     'https://gh-proxy.com/https://raw.githubusercontent.com/1suien/JieXueShuYuan/main/docs/updates.json',
@@ -805,21 +806,38 @@
   };
   JX._updateBusy = false;
   JX._currentUpdate = null;
+  JX._updateFlowBusy = false;
+  JX._updateDownloadInfo = null;
+  JX._updateReady = null;
+  JX._updateDownloading = false;
+  JX._updateToken = 0;
+  JX._updateFlowStart = 0;
+  JX._updateFlowTotal = 0;
+  JX._updatePermInfo = null;
+  JX._updatePermNext = 'download';
+  JX._updatePermPending = false;
+  JX._updatePermChecking = false;
+  JX._updateBridgeLoading = false;
+  JX._updateBridgeWaiters = [];
+  JX._updateEventsBound = false;
 
   function versionParts(v) {
     var m = String(v == null ? '' : v).replace(/^v/i, '').match(/\d+(?:\.\d+)*/);
     if (!m) return null;
-    var parts = m[0].split('.');
-    for (var i = 0; i < parts.length; i++) parts[i] = parseInt(parts[i], 10) || 0;
-    while (parts.length < 3) parts.push(0);
-    return parts;
+    return m[0].split('.').map(function (x) { return parseInt(x, 10) || 0; });
   }
   JX.compareVersions = function (a, b) {
-    var pa = versionParts(a), pb = versionParts(b);
-    if (!pa || !pb) return 0;
+    var pa = versionParts(a);
+    var pb = versionParts(b);
+    if (!pa || !pb) {
+      var sa = String(a == null ? '' : a);
+      var sb = String(b == null ? '' : b);
+      return sa === sb ? 0 : (sa > sb ? 1 : -1);
+    }
     var n = Math.max(pa.length, pb.length);
     for (var i = 0; i < n; i++) {
-      var x = pa[i] || 0, y = pb[i] || 0;
+      var x = pa[i] || 0;
+      var y = pb[i] || 0;
       if (x > y) return 1;
       if (x < y) return -1;
     }
@@ -827,92 +845,116 @@
   };
 
   function updateState() {
-    var s = read('update', {});
-    return (s && typeof s === 'object' && Object.prototype.toString.call(s) !== '[object Array]') ? s : {};
+    try {
+      var raw = window.localStorage.getItem('update');
+      if (raw) {
+        var p = JSON.parse(raw);
+        return {
+          lastCheck: Number(p.lastCheck) || 0,
+          dismissed: typeof p.dismissed === 'string' ? p.dismissed : '',
+          feed: p.feed && typeof p.feed === 'object' ? p.feed : null
+        };
+      }
+    } catch (e) {}
+    return { lastCheck: 0, dismissed: '', feed: null };
   }
-  function saveUpdateState(st) { write('update', st || {}); }
+  function saveUpdateState(st) {
+    try {
+      window.localStorage.setItem('update', JSON.stringify({
+        lastCheck: Number(st.lastCheck) || 0,
+        dismissed: st.dismissed || '',
+        feed: st.feed && typeof st.feed === 'object' ? st.feed : null
+      }));
+    } catch (e) {}
+  }
+  function sessionGet(key) {
+    try {
+      var v = window.sessionStorage.getItem(key);
+      if (v !== null) return v || '';
+    } catch (e) {}
+    var cache = JX._updateSession || (JX._updateSession = {});
+    return cache[key] || '';
+  }
+  function sessionSet(key, value) {
+    try { window.sessionStorage.setItem(key, String(value == null ? '' : value)); } catch (e) {}
+    var cache = JX._updateSession || (JX._updateSession = {});
+    cache[key] = String(value == null ? '' : value);
+  }
+  JX.updateSnoozeVersion = function () { return sessionGet(JX.UPDATE_SNOOZE_KEY); };
+  JX.updateSessionChecked = function () { return sessionGet(JX.UPDATE_LAUNCH_KEY) === '1'; };
+  JX.isUpdateSuppressed = function (version) {
+    if (!version) return false;
+    if (sessionGet(JX.UPDATE_SNOOZE_KEY) === version) return true;
+    return updateState().dismissed === version;
+  };
+
+  function escHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
   function validFeed(f) {
-    if (!f || typeof f !== 'object') return false;
-    if (f.app && f.app !== JX.UPDATE_APP_ID) return false;
-    if (!versionParts(f.version)) return false;
-    return true;
+    return !!(f && typeof f === 'object' && f.app === JX.UPDATE_APP_ID && versionParts(f.version));
   }
   function fetchFeed(url, done) {
-    var xhr;
-    try { xhr = new XMLHttpRequest(); } catch (e) { done(new Error('xhr')); return; }
     var finished = false;
-    var timer = setTimeout(function () {
+    function finish(v) {
       if (finished) return;
       finished = true;
-      try { xhr.abort(); } catch (e) {}
-      done(new Error('timeout'));
-    }, JX.UPDATE_TIMEOUT);
-    function finish(err, feed) {
-      if (finished) return;
-      finished = true;
-      clearTimeout(timer);
-      if (err) done(err); else done(null, feed);
+      done(v);
     }
     try {
-      xhr.open('GET', url, true);
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', url + (url.indexOf('?') >= 0 ? '&' : '?') + '_=' + Date.now(), true);
+      xhr.timeout = JX.UPDATE_TIMEOUT;
       xhr.onreadystatechange = function () {
-        if (xhr.readyState !== 4 || finished) return;
+        if (xhr.readyState !== 4) return;
         if (xhr.status >= 200 && xhr.status < 300) {
-          var f = null;
-          try { f = JSON.parse(xhr.responseText); } catch (e) { finish(new Error('json')); return; }
-          if (!validFeed(f)) { finish(new Error('feed')); return; }
-          finish(null, f);
+          try {
+            var data = JSON.parse(xhr.responseText);
+            finish(validFeed(data) ? data : null);
+          } catch (e) { finish(null); }
         } else {
-          finish(new Error('http ' + xhr.status));
+          finish(null);
         }
       };
-      xhr.onerror = function () { finish(new Error('network')); };
-      xhr.ontimeout = function () { finish(new Error('timeout')); };
-      xhr.timeout = JX.UPDATE_TIMEOUT;
+      xhr.ontimeout = function () { finish(null); };
+      xhr.onerror = function () { finish(null); };
       xhr.send();
-    } catch (e2) { finish(e2); }
+    } catch (e) { finish(null); }
   }
   JX.fetchUpdateFeed = function (done) {
-    var urls = JX.UPDATE_FEEDS.slice();
-    var pending = urls.length;
+    var urls = JX.UPDATE_FEEDS;
     var settled = false;
-    var totalTimer = setTimeout(function () {
+    var remaining = urls.length;
+    var timer = setTimeout(function () { finish(null); }, JX.UPDATE_TIMEOUT + 900);
+    function finish(feed) {
       if (settled) return;
       settled = true;
-      done(new Error('timeout'));
-    }, JX.UPDATE_TIMEOUT + 500);
-    function finish(err, feed) {
-      if (settled) return;
-      settled = true;
-      clearTimeout(totalTimer);
-      if (err) done(err); else done(null, feed);
+      clearTimeout(timer);
+      done(feed || null);
     }
-    urls.forEach(function (base) {
-      var url = base + (base.indexOf('?') < 0 ? '?' : '&') + '_=' + Date.now();
-      fetchFeed(url, function (err, feed) {
-        if (settled) return;
-        if (!err && feed) { finish(null, feed); return; }
-        pending--;
-        if (pending <= 0) finish(new Error('all'));
+    urls.forEach(function (url) {
+      fetchFeed(url, function (feed) {
+        if (feed) { finish(feed); return; }
+        remaining--;
+        if (remaining <= 0) finish(null);
       });
     });
   };
-
-  function httpLink(u) { return (typeof u === 'string' && /^https:\/\//i.test(u)) ? u : ''; }
-  function normNotes(v) {
-    var arr = [];
-    function pushLine(raw) {
-      var s = String(raw == null ? '' : raw).replace(/^\s+|\s+$/g, '');
-      if (!s || arr.length >= 8) return;
-      arr.push(s.length > 300 ? s.slice(0, 300) + '…' : s);
+  function httpLink(v) {
+    if (typeof v !== 'string') return '';
+    v = v.replace(/^\s+|\s+$/g, '');
+    return /^https?:\/\//i.test(v) ? v : '';
+  }
+  function normNotes(notes) {
+    if (!Array.isArray(notes)) return [];
+    var out = [];
+    for (var i = 0; i < notes.length && out.length < 8; i++) {
+      var s = String(notes[i] == null ? '' : notes[i]).replace(/^\s+|\s+$/g, '');
+      if (s) out.push(s.length > 300 ? s.slice(0, 299) + '…' : s);
     }
-    if (Object.prototype.toString.call(v) === '[object Array]') {
-      for (var i = 0; i < v.length && arr.length < 8; i++) pushLine(v[i]);
-    } else if (typeof v === 'string') {
-      var lines = v.split(/\r?\n/);
-      for (var j = 0; j < lines.length && arr.length < 8; j++) pushLine(lines[j]);
-    }
-    return arr;
+    return out;
   }
   function fmtSize(n) {
     n = Number(n) || 0;
@@ -921,13 +963,16 @@
     return n + ' B';
   }
   function updInfo(feed) {
+    if (!feed) return null;
     var version = String(feed.version || '').replace(/^v/i, '');
     if (!versionParts(version)) return null;
     var links = (feed.links && typeof feed.links === 'object') ? feed.links : {};
     return {
       version: version,
+      tag: typeof feed.tag === 'string' ? feed.tag : '',
       notes: normNotes(feed.notes),
       size: Number(feed.size) || 0,
+      sha256: typeof feed.sha256 === 'string' ? feed.sha256.replace(/^\s+|\s+$/g, '').toLowerCase() : '',
       date: (typeof feed.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(feed.date)) ? feed.date : '',
       links: {
         primary: httpLink(links.primary) || JX.UPDATE_LINKS.primary,
@@ -941,96 +986,126 @@
     var el = document.getElementById('jxUpdateStatus');
     if (!el) return;
     el.textContent = msg || '';
+    el.className = 'jx-update-status' + (isErr ? ' is-error' : '');
     el.hidden = !msg;
-    toggleClass(el, 'is-error', !!isErr);
   }
-  function setUpdateBusy(busy) {
-    JX.qsa('[data-update-check]').forEach(function (el) {
-      el.disabled = !!busy;
-      toggleClass(el, 'is-busy', !!busy);
-      var lbl = el.querySelector('[data-update-label]');
-      if (lbl) lbl.textContent = busy ? '检查中…' : '检查更新';
-    });
+  function setUpdateBusy(busy, msg) {
+    var btn = document.querySelector('[data-update-check]');
+    if (btn) btn.disabled = !!busy;
+    var label = document.querySelector('[data-update-label]');
+    if (label) label.textContent = busy ? (msg || '检查中…') : '检查更新';
   }
+  function updateOverlayShown() {
+    return !!document.querySelector('.jx-sheet-backdrop.is-show, #jxUpdateBackdrop.is-show, #jxUpdatePermBackdrop.is-show, #jxUpdateSheetBackdrop.is-show, #jxBackupBackdrop.is-show');
+  }
+  function lockUpdateScroll() { document.documentElement.style.overflow = 'hidden'; }
+  function unlockUpdateScroll() { if (!updateOverlayShown()) document.documentElement.style.overflow = ''; }
+
+  function updateBackdropEl(id, sheet) {
+    var el = document.getElementById(id);
+    if (!el) {
+      el = document.createElement('div');
+      el.id = id;
+      el.className = sheet ? 'jx-sheet-backdrop jx-update-sheet-backdrop' : 'jx-update-backdrop';
+      el.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(el);
+    }
+    return el;
+  }
+  function showUpdateOverlay(id, html, sheet) {
+    var el = updateBackdropEl(id, sheet);
+    el.innerHTML = html;
+    el.setAttribute('aria-hidden', 'false');
+    if (sheet) el.className = 'jx-sheet-backdrop jx-update-sheet-backdrop is-show';
+    else if (el.className.indexOf('is-show') < 0) el.className += ' is-show';
+    lockUpdateScroll();
+    return el;
+  }
+  function hideUpdateOverlay(id) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.className = el.className.replace(/\s*is-show\b/g, '');
+    el.setAttribute('aria-hidden', 'true');
+    unlockUpdateScroll();
+  }
+  function hideUpdateFlowOverlays() {
+    hideUpdateOverlay('jxUpdatePermBackdrop');
+    hideUpdateOverlay('jxUpdateSheetBackdrop');
+  }
+
   function updateDialogHTML(info) {
+    var metaParts = [];
+    if (info.date) metaParts.push(info.date);
+    if (info.size) metaParts.push('约 ' + fmtSize(info.size));
+    var meta = metaParts.length ? metaParts.join(' · ') : '新版本已发布';
     var notes = '';
-    (info.notes || []).forEach(function (n) { notes += '<li class="jx-update-note">' + JX.esc(n) + '</li>'; });
-    if (!notes) notes = '<li class="jx-update-note">更新说明暂缺，请到版本页查看详情。</li>';
-    var meta = [];
-    if (info.date) meta.push(JX.esc(info.date));
-    if (info.size) meta.push('约 ' + JX.esc(fmtSize(info.size)));
-    return '<div class="jx-update" role="dialog" aria-modal="true" aria-labelledby="jxUpdateTitle">' +
+    if (info.notes && info.notes.length) {
+      notes = '<div class="jx-update-section">更新内容</div><ul class="jx-update-notes">' +
+        info.notes.map(function (n) {
+          return '<li class="jx-update-note">' + escHtml(n) + '</li>';
+        }).join('') + '</ul>';
+    }
+    return '<div class="jx-update jx-update--v16" role="dialog" aria-modal="true" aria-label="发现新版本">' +
       '<button type="button" class="jx-update-x" data-update-close aria-label="稍后提醒">' + JX.icon('close') + '</button>' +
       '<div class="jx-update-icon">' + JX.icon('update') + '</div>' +
       '<div class="jx-update-kicker">发现新版本</div>' +
-      '<h2 class="jx-update-title" id="jxUpdateTitle">戒学书院 v' + JX.esc(info.version) + '</h2>' +
-      (meta.length ? '<div class="jx-update-meta">' + meta.join(' · ') + '</div>' : '') +
-      '<div class="jx-update-section">更新内容</div>' +
-      '<ul class="jx-update-notes">' + notes + '</ul>' +
-      '<div class="jx-update-linkbox">' +
-        '<div class="jx-update-link-label">免 VPN 下载地址</div>' +
-        '<div class="jx-update-link" id="jxUpdateLink">' + JX.esc(info.links.primary) + '</div>' +
-      '</div>' +
-      '<p class="jx-update-tip">点「去更新」会复制下载链接并尝试打开浏览器；下载完成后直接安装即可。阅读记录、笔记与设置都会保留，不会自动下载或安装。</p>' +
-      '<button type="button" class="jx-btn jx-update-go" id="jxUpdateGo">' + JX.icon('update') + '<span>去更新</span></button>' +
-      '<div class="jx-update-secondary">' +
+      '<h2 class="jx-update-title" id="jxUpdateTitle">戒学书院 v' + escHtml(info.version) + '</h2>' +
+      '<div class="jx-update-meta">' + escHtml(meta) + '</div>' +
+      notes +
+      '<div class="jx-update-inline"><span class="dot"></span><span>应用内下载 · 免 VPN 镜像自动切换 · 下载后校验</span></div>' +
+      '<button type="button" class="jx-btn jx-btn--primary jx-update-go" id="jxUpdateGo">' + JX.icon('update') + '立即更新</button>' +
+      '<div class="jx-update-secondary jx-update-secondary--3">' +
+        '<button type="button" class="jx-btn jx-btn--ghost jx-btn--sm" data-update-browser>浏览器下载</button>' +
         '<button type="button" class="jx-btn jx-btn--ghost jx-btn--sm" data-update-close>稍后提醒</button>' +
         '<button type="button" class="jx-btn jx-btn--ghost jx-btn--sm" data-update-ignore>忽略此版本</button>' +
       '</div>' +
+      '<p class="jx-update-tip">首次应用内更新需允许「安装未知应用」；下载完成后会校验安装包，再调起系统安装器。安装时系统还会再询问一次。</p>' +
     '</div>';
   }
   JX.showUpdateDialog = function (info) {
-    if (!info) return;
+    if (!info || !info.version) return;
     JX._currentUpdate = info;
-    JX.closeSheet();
-    JX.closeBackup();
-    var b = document.getElementById('jxUpdateBackdrop');
-    if (!b) {
-      b = document.createElement('div');
-      b.id = 'jxUpdateBackdrop';
-      b.className = 'jx-update-backdrop';
-      b.setAttribute('aria-hidden', 'true');
-      document.body.appendChild(b);
-    }
-    b.innerHTML = updateDialogHTML(info);
-    b.className = 'jx-update-backdrop is-show';
-    b.setAttribute('aria-hidden', 'false');
-    document.documentElement.style.overflow = 'hidden';
-    var st = updateState();
-    st.lastSeen = info.version;
-    saveUpdateState(st);
+    if (JX.closeSheet) JX.closeSheet();
+    if (JX.closeBackup) JX.closeBackup();
+    hideUpdateFlowOverlays();
+    showUpdateOverlay('jxUpdateBackdrop', updateDialogHTML(info), false);
+    setUpdateStatus('发现新版本 v' + info.version, false);
   };
   JX.closeUpdateDialog = function (snooze) {
-    var b = document.getElementById('jxUpdateBackdrop');
-    if (!b || !hasClass(b, 'is-show')) return;
+    hideUpdateOverlay('jxUpdateBackdrop');
     var info = JX._currentUpdate;
-    if (snooze !== false && info) {
-      var st = updateState();
-      st.snoozeVersion = info.version;
-      st.snoozeUntil = Date.now() + JX.UPDATE_SNOOZE;
-      saveUpdateState(st);
-      setUpdateStatus('已稍后提醒（24 小时内不再自动弹出）', false);
+    if (snooze !== false && info && info.version) {
+      sessionSet(JX.UPDATE_SNOOZE_KEY, info.version);
+      setUpdateStatus('本次使用期间不再自动提醒，下次打开软件会再次检查更新。', false);
     }
-    b.className = 'jx-update-backdrop';
-    b.setAttribute('aria-hidden', 'true');
-    if (!document.querySelector('.jx-sheet-backdrop.is-show')) document.documentElement.style.overflow = '';
   };
   JX.ignoreUpdate = function () {
     var info = JX._currentUpdate;
-    if (info) {
-      var st = updateState();
-      st.dismissed = info.version;
-      delete st.snoozeVersion;
-      delete st.snoozeUntil;
-      saveUpdateState(st);
-      setUpdateStatus('已忽略 v' + info.version + '，不再自动提醒', false);
-    }
+    if (!info || !info.version) return;
+    var st = updateState();
+    st.dismissed = info.version;
+    saveUpdateState(st);
+    sessionSet(JX.UPDATE_SNOOZE_KEY, '');
     JX.closeUpdateDialog(false);
-    JX.toast('已忽略此版本，不再自动提醒', { duration: 2600 });
+    setUpdateStatus('已忽略此版本 v' + info.version + '；更新版本发布后会再提醒。', false);
+    JX.toast('已忽略此版本 v' + info.version, { duration: 2200 });
   };
+
+  function cordovaScriptSrc() {
+    var p = (window.location && window.location.pathname) || '';
+    if (/\/html\/[^/]+\/[^/]+\/?$/.test(p)) return '../../cordova.js';
+    if (/\/html\//.test(p)) return '../cordova.js';
+    return 'cordova.js';
+  }
+  function ensureCordovaScript() {
+    if (document.getElementById('jxCordovaScript')) return;
+    var s = document.createElement('script');
+    s.id = 'jxCordovaScript';
+    s.src = cordovaScriptSrc();
+    s.async = true;
+    (document.head || document.documentElement || document.body).appendChild(s);
+  }
   JX.copyText = function (text) {
-    text = String(text == null ? '' : text);
-    if (!text) return false;
     var ok = false;
     try {
       var ta = document.createElement('textarea');
@@ -1038,109 +1113,533 @@
       ta.setAttribute('readonly', 'readonly');
       ta.style.position = 'fixed';
       ta.style.top = '-1000px';
-      ta.style.left = '-1000px';
       ta.style.opacity = '0';
       document.body.appendChild(ta);
-      ta.focus();
       ta.select();
       try { ta.setSelectionRange(0, text.length); } catch (e) {}
-      try { ok = !!document.execCommand('copy'); } catch (e2) {}
+      ok = document.execCommand('copy');
       document.body.removeChild(ta);
-      if (ok) { try { window.getSelection().removeAllRanges(); } catch (e3) {} }
-    } catch (e4) {}
+    } catch (e) {}
     if (!ok && navigator.clipboard && navigator.clipboard.writeText) {
-      try { navigator.clipboard.writeText(text); ok = true; } catch (e5) {}
+      try { navigator.clipboard.writeText(text); } catch (e) {}
     }
     return ok;
   };
-  function cordovaScriptSrc() {
-    var dir = (window.location && window.location.pathname ? window.location.pathname : '').replace(/[^\/]*$/, '');
-    if (/\/html\/[^\/]+\/$/.test(dir)) return '../../cordova.js';
-    if (/\/html\/$/.test(dir)) return '../cordova.js';
-    return 'cordova.js';
-  }
   JX.loadCordova = function (done) {
-    done = done || function () {};
-    var called = false;
-    function finish(ok) { if (called) return; called = true; done(!!ok); }
-    function has() { return !!(window.cordova && window.cordova.InAppBrowser && typeof window.cordova.InAppBrowser.open === 'function'); }
-    if (has()) { finish(true); return; }
-    var sc = document.getElementById('jxCordovaScript');
-    if (!sc) {
-      var src = cordovaScriptSrc();
-      if (!src) { finish(false); return; }
-      sc = document.createElement('script');
-      sc.id = 'jxCordovaScript';
-      sc.src = src;
-      sc.onerror = function () { finish(false); };
-      (document.head || document.body || document.documentElement).appendChild(sc);
+    if (window.cordova && window.cordova.InAppBrowser && typeof window.cordova.InAppBrowser.open === 'function') {
+      done();
+      return;
     }
+    ensureCordovaScript();
     var tries = 0;
     var timer = setInterval(function () {
       tries++;
-      if (has()) { clearInterval(timer); finish(true); return; }
-      if (tries >= 40) { clearInterval(timer); finish(false); }
+      if (window.cordova && window.cordova.InAppBrowser && typeof window.cordova.InAppBrowser.open === 'function') {
+        clearInterval(timer);
+        done();
+      } else if (tries > 40) {
+        clearInterval(timer);
+        done();
+      }
     }, 60);
   };
   JX.openExternal = function (url) {
     if (typeof JX._openExternalHook === 'function') { JX._openExternalHook(url); return; }
-    var isApp = /\/android_asset\//.test(window.location.pathname || '');
-    if (!isApp) {
-      try { window.open(url, '_blank'); } catch (e) {}
-      return;
+    if (!window.cordova) {
+      var opened = null;
+      try { opened = window.open(url, '_blank'); } catch (e) {}
+      if (opened) return;
     }
-    if (window.cordova && window.cordova.InAppBrowser && typeof window.cordova.InAppBrowser.open === 'function') {
-      try { window.cordova.InAppBrowser.open(url, '_system'); return; } catch (e2) {}
-    }
-    JX.loadCordova(function (ok) {
-      if (ok) {
-        try { window.cordova.InAppBrowser.open(url, '_system'); return; } catch (e3) {}
+    JX.loadCordova(function () {
+      if (window.cordova && window.cordova.InAppBrowser && typeof window.cordova.InAppBrowser.open === 'function') {
+        try { window.cordova.InAppBrowser.open(url, '_system'); return; } catch (e) {}
       }
-      JX.toast('下载链接已复制，请到系统浏览器粘贴下载', { duration: 3600 });
+      JX.toast('下载链接已复制，请到系统浏览器粘贴下载', { duration: 2800 });
     });
   };
-  JX.openUpdateDownload = function () {
-    var info = JX._currentUpdate;
-    var url = info && info.links ? info.links.primary : '';
-    if (!url) { JX.toast('更新链接缺失，请到项目主页查看', { duration: 2600 }); return; }
-    var copied = JX.copyText(url);
-    JX.toast(copied ? '下载链接已复制，正在尝试打开浏览器…' : '正在尝试打开浏览器；如未打开，请手动访问项目主页', { duration: 3000 });
-    JX.openExternal(url);
+  JX.ensureUpdateBridge = function (done) {
+    if (typeof window.JX_MOCK_UPDATE_PLUGIN === 'function') { done(true); return; }
+    if (window.JX_MOCK_UPDATE_PLUGIN === false) { done(false); return; }
+    if (window.cordova && typeof window.cordova.exec === 'function') { done(true); return; }
+    if (JX._updateBridgeLoading) { JX._updateBridgeWaiters.push(done); return; }
+    JX._updateBridgeLoading = true;
+    JX._updateBridgeWaiters = [done];
+    var finished = false;
+    function finish(ok) {
+      if (finished) return;
+      finished = true;
+      JX._updateBridgeLoading = false;
+      var ws = JX._updateBridgeWaiters || [];
+      JX._updateBridgeWaiters = [];
+      ws.forEach(function (fn) { try { fn(ok); } catch (e) {} });
+    }
+    try {
+      document.addEventListener('deviceready', function () {
+        finish(!!(window.cordova && typeof window.cordova.exec === 'function'));
+      }, false);
+    } catch (e) {}
+    ensureCordovaScript();
+    var tries = 0;
+    var timer = setInterval(function () {
+      tries++;
+      if (window.cordova && typeof window.cordova.exec === 'function') {
+        clearInterval(timer);
+        setTimeout(function () { finish(true); }, 80);
+      } else if (tries > 44) {
+        clearInterval(timer);
+        finish(false);
+      }
+    }, 50);
   };
+  JX.updateExec = function (action, args, success, error) {
+    var mock = window.JX_MOCK_UPDATE_PLUGIN;
+    if (typeof mock === 'function') {
+      try {
+        mock(action, args || {}, function (res) { if (success) success(res || {}); }, function (err) { if (error) error(err); });
+      } catch (e) {
+        if (error) error(String((e && e.message) || e));
+      }
+      return;
+    }
+    if (window.cordova && typeof window.cordova.exec === 'function') {
+      try {
+        window.cordova.exec(function (res) { if (success) success(res || {}); }, function (err) { if (error) error(err); }, 'UpdatePlugin', action, [args || {}]);
+      } catch (e) {
+        if (error) error(String((e && e.message) || e));
+      }
+      return;
+    }
+    if (error) error('native bridge unavailable');
+  };
+  JX.useBrowserDownload = function (info) {
+    info = info || JX._currentUpdate || null;
+    JX.closeUpdatePermission();
+    JX.closeUpdateSheet();
+    JX.closeUpdateDialog(false);
+    var link = (info && info.links && info.links.primary) || JX.UPDATE_LINKS.primary;
+    JX.copyText(link);
+    JX.toast('下载链接已复制，正在尝试打开浏览器…', { duration: 2800 });
+    JX.openExternal(link);
+  };
+  JX.openUpdateDownload = function () { JX.useBrowserDownload(JX._currentUpdate); };
+
+  function updatePermissionHTML() {
+    return '<div class="jx-update jx-update--v16 jx-update--perm" role="dialog" aria-modal="true" aria-label="允许安装未知应用">' +
+      '<button type="button" class="jx-update-x" data-update-perm-close aria-label="暂不更新">' + JX.icon('close') + '</button>' +
+      '<div class="jx-update-icon jx-perm-icon">' + JX.icon('check') + '</div>' +
+      '<div class="jx-update-kicker">首次应用内更新</div>' +
+      '<h2 class="jx-update-title">允许「安装未知应用」</h2>' +
+      '<p class="jx-update-desc">系统需要你允许「戒学书院」安装应用，才能自动调起安装器。设置一次即可，后续更新不再询问。</p>' +
+      '<div class="jx-perm-steps">' +
+        '<div class="jx-perm-step"><b>1</b><span>点「去系统设置」，打开「允许安装未知应用」开关</span></div>' +
+        '<div class="jx-perm-step"><b>2</b><span>返回软件后会自动继续下载并调起安装器</span></div>' +
+      '</div>' +
+      '<button type="button" class="jx-btn jx-btn--primary jx-update-go" id="jxUpdatePermGo">去系统设置</button>' +
+      '<div class="jx-update-secondary jx-update-secondary--2">' +
+        '<button type="button" class="jx-btn jx-btn--ghost" data-update-perm-close>暂不更新</button>' +
+        '<button type="button" class="jx-btn jx-btn--ghost" data-update-browser>改用浏览器下载</button>' +
+      '</div>' +
+      '<p class="jx-update-tip">这是安卓系统要求，软件无法绕过；安装时系统还会再显示一次确认框。</p>' +
+      '<div class="jx-perm-hint" id="jxPermHint" hidden></div>' +
+    '</div>';
+  }
+  JX.showUpdatePermission = function (info, next) {
+    info = info || JX._currentUpdate;
+    if (!info) return;
+    JX._updatePermInfo = info;
+    JX._updatePermNext = next || 'download';
+    JX._updatePermPending = false;
+    JX._updatePermChecking = false;
+    JX.closeUpdateDialog(false);
+    JX.closeUpdateSheet();
+    showUpdateOverlay('jxUpdatePermBackdrop', updatePermissionHTML(), false);
+  };
+  JX.closeUpdatePermission = function () {
+    hideUpdateOverlay('jxUpdatePermBackdrop');
+    JX._updatePermPending = false;
+    JX._updatePermChecking = false;
+  };
+  JX.openUpdateInstallSettings = function () {
+    JX._updatePermPending = true;
+    var hint = document.getElementById('jxPermHint');
+    if (hint) {
+      hint.hidden = false;
+      hint.textContent = '已打开系统设置；打开「允许安装未知应用」后返回软件即可继续。';
+    }
+    function fail() {
+      var h = document.getElementById('jxPermHint');
+      if (h) {
+        h.hidden = false;
+        h.textContent = '无法自动打开系统设置，请到系统设置 → 应用 → 戒学书院 → 允许安装未知应用中开启。';
+      }
+    }
+    JX.updateExec('openInstallSettings', {}, function (res) {
+      if (res && res.opened === false) fail();
+    }, fail);
+  };
+  JX.onUpdateResume = function () {
+    var bd = document.getElementById('jxUpdatePermBackdrop');
+    if (!bd || bd.className.indexOf('is-show') < 0) return;
+    if (!JX._updatePermPending || JX._updatePermChecking) return;
+    JX._updatePermChecking = true;
+    JX.updateExec('checkPermission', {}, function (res) {
+      JX._updatePermChecking = false;
+      if (!res || !res.granted) {
+        var h = document.getElementById('jxPermHint');
+        if (h) {
+          h.hidden = false;
+          h.textContent = '尚未开启权限；请回到系统设置打开「允许安装未知应用」后再返回。';
+        }
+        return;
+      }
+      JX._updatePermPending = false;
+      var info = JX._updatePermInfo;
+      var next = JX._updatePermNext;
+      JX.closeUpdatePermission();
+      if (next === 'install') JX.openUpdateInstaller(info);
+      else JX.startUpdateDownload(info);
+    }, function () { JX._updatePermChecking = false; });
+  };
+  JX.dismissUpdatePermission = function () {
+    var info = JX._updatePermInfo;
+    JX.closeUpdatePermission();
+    if (info && info.version) {
+      sessionSet(JX.UPDATE_SNOOZE_KEY, info.version);
+      setUpdateStatus('已暂不更新 v' + info.version + '；本次使用期间不再自动提醒。', false);
+    }
+    JX.toast('已暂不更新', { duration: 1800 });
+  };
+  JX.initUpdateEvents = function () {
+    if (JX._updateEventsBound) return;
+    JX._updateEventsBound = true;
+    window.addEventListener('focus', function () { JX.onUpdateResume(); }, false);
+    document.addEventListener('resume', function () { JX.onUpdateResume(); }, false);
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) JX.onUpdateResume();
+    }, false);
+  };
+
+  function lineLabel(url) {
+    try {
+      var h = new URL(url, window.location.href).hostname;
+      if (/gh-proxy\.com$/i.test(h)) return 'gh-proxy.com';
+      if (/gh-proxy\.org$/i.test(h)) return 'gh-proxy.org';
+      if (/jsdelivr/i.test(h)) return 'jsdelivr.net';
+      if (/github/i.test(h)) return 'github.com';
+      return h;
+    } catch (e) { return '镜像线路'; }
+  }
+  function updateDlSheetHTML(info) {
+    var total = fmtSize(info.size);
+    return '<div class="jx-sheet jx-dl-sheet" role="dialog" aria-modal="true" aria-label="正在下载更新">' +
+      '<div class="jx-sheet-handle"></div>' +
+      '<div class="jx-dl-head"><div><div class="jx-dl-title">正在下载更新</div><div class="jx-dl-sub">戒学书院 v' + escHtml(info.version) + ' · 约 ' + escHtml(total) + '</div></div>' +
+      '<button type="button" class="jx-sheet-close" data-update-dl-cancel aria-label="取消下载">' + JX.icon('close') + '</button></div>' +
+      '<div class="jx-dl-stats"><div class="jx-dl-pct"><span id="jxDlPct">0</span><i>%</i></div><div class="jx-dl-size"><b id="jxDlBytes">0.0 MB</b> / <span id="jxDlTotal">' + escHtml(total) + '</span><div class="jx-dl-eta" id="jxDlEta">计算剩余时间…</div></div></div>' +
+      '<div class="jx-dl-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="jxDlBarWrap"><i id="jxDlBar"></i></div>' +
+      '<div class="jx-dl-line"><span class="dot"></span><span>当前线路：<b id="jxDlLine">连接中…</b></span></div>' +
+      '<div class="jx-update-note jx-dl-note">应用内下载中，请保持软件在前台。下载完成后会校验大小与 SHA-256，再调起系统安装器。</div>' +
+      '<button type="button" class="jx-btn jx-btn--ghost jx-dl-cancel" id="jxDlCancel" data-update-dl-cancel>取消下载</button>' +
+    '</div>';
+  }
+  function showUpdateDownloadSheet(info) {
+    JX._updateDownloadInfo = info;
+    JX._updateFlowStart = Date.now();
+    JX._updateFlowTotal = Number(info.size) || 0;
+    showUpdateOverlay('jxUpdateSheetBackdrop', updateDlSheetHTML(info), true);
+  }
+  JX.closeUpdateSheet = function () {
+    hideUpdateOverlay('jxUpdateSheetBackdrop');
+    JX._updateDownloading = false;
+  };
+  JX.updateDownloadProgress = function (p) {
+    p = p || {};
+    var info = JX._updateDownloadInfo || {};
+    var total = Number(p.total) || JX._updateFlowTotal || Number(info.size) || 0;
+    var downloaded = Math.max(0, Number(p.downloaded) || 0);
+    if (total > 0 && downloaded > total) downloaded = total;
+    var pct = (typeof p.percent === 'number' && isFinite(p.percent)) ? p.percent : (total > 0 ? Math.round(downloaded * 100 / total) : 0);
+    pct = Math.max(0, Math.min(100, Math.round(pct)));
+    var pctEl = document.getElementById('jxDlPct');
+    if (pctEl) pctEl.textContent = String(pct);
+    var barEl = document.getElementById('jxDlBar');
+    if (barEl) barEl.style.width = pct + '%';
+    var barWrap = document.getElementById('jxDlBarWrap');
+    if (barWrap) barWrap.setAttribute('aria-valuenow', String(pct));
+    var bytesEl = document.getElementById('jxDlBytes');
+    if (bytesEl) bytesEl.textContent = fmtSize(downloaded);
+    var totalEl = document.getElementById('jxDlTotal');
+    if (totalEl && total > 0) totalEl.textContent = fmtSize(total);
+    var lineEl = document.getElementById('jxDlLine');
+    if (lineEl && p.url) lineEl.textContent = lineLabel(p.url);
+    var etaEl = document.getElementById('jxDlEta');
+    if (etaEl) {
+      var now = Date.now();
+      var elapsed = Math.max(0.001, (now - (JX._updateFlowStart || now)) / 1000);
+      if (total > 0 && downloaded >= total) {
+        etaEl.textContent = '即将完成';
+      } else if (downloaded > 0 && total > downloaded && elapsed >= 0.6) {
+        var rate = downloaded / elapsed;
+        var remain = Math.round((total - downloaded) / rate);
+        if (remain > 3600) remain = 3600;
+        etaEl.textContent = remain > 0 ? '剩余约 ' + remain + ' 秒' : '即将完成';
+      } else {
+        etaEl.textContent = '计算剩余时间…';
+      }
+    }
+  };
+  JX.startUpdateDownload = function (info) {
+    info = info || JX._currentUpdate || JX._updateDownloadInfo;
+    if (!info || JX._updateDownloading) return;
+    var urls = [];
+    ['primary', 'mirror', 'github'].forEach(function (k) {
+      var u = info.links && info.links[k];
+      if (u && urls.indexOf(u) < 0) urls.push(u);
+    });
+    if (!urls.length || !(info.size > 0) || !info.sha256) {
+      JX.useBrowserDownload(info);
+      return;
+    }
+    JX.closeUpdatePermission();
+    JX.closeUpdateDialog(false);
+    JX.closeUpdateSheet();
+    JX._updateDownloading = true;
+    var token = ++JX._updateToken;
+    showUpdateDownloadSheet(info);
+    JX.updateExec('download', {
+      urls: urls,
+      size: info.size,
+      sha256: info.sha256,
+      version: info.version
+    }, function (res) {
+      if (token !== JX._updateToken) return;
+      if (res && res.phase === 'download') {
+        JX.updateDownloadProgress(res);
+        return;
+      }
+      JX._updateDownloading = false;
+      if (res && res.path) {
+        JX.showUpdateReady(info, res.path);
+        return;
+      }
+      JX.showUpdateDownloadError(info, '下载完成但未返回安装包');
+    }, function (err) {
+      if (token !== JX._updateToken) return;
+      JX._updateDownloading = false;
+      var msg = String((err && err.message) || err || '');
+      if (msg === 'cancelled' || msg === '已取消') {
+        JX.closeUpdateSheet();
+        return;
+      }
+      JX.showUpdateDownloadError(info, msg);
+    });
+  };
+  JX.showUpdateDownloadError = function (info, err) {
+    info = info || JX._updateDownloadInfo || JX._currentUpdate;
+    if (!info) return;
+    JX._updateDownloading = false;
+    var msg = String(err || '请检查网络后重试，或改用浏览器下载');
+    if (/downloading/i.test(msg)) msg = '已有下载任务在进行中，请稍候重试。';
+    var bd = updateBackdropEl('jxUpdateSheetBackdrop', true);
+    bd.innerHTML = '<div class="jx-sheet jx-dl-sheet" role="dialog" aria-modal="true" aria-label="下载失败">' +
+      '<div class="jx-sheet-handle"></div>' +
+      '<div class="jx-dl-head"><div><div class="jx-dl-title">下载失败</div><div class="jx-dl-sub">戒学书院 v' + escHtml(info.version) + ' · 约 ' + escHtml(fmtSize(info.size)) + '</div></div>' +
+      '<button type="button" class="jx-sheet-close" data-update-dl-close aria-label="关闭">' + JX.icon('close') + '</button></div>' +
+      '<div class="jx-dl-error">请检查网络后重试，或改用浏览器下载。</div>' +
+      '<div class="jx-update-note jx-dl-note">' + escHtml(msg) + '</div>' +
+      '<button type="button" class="jx-btn jx-btn--primary jx-update-go" id="jxDlRetry" data-update-dl-retry>' + JX.icon('update') + '重试下载</button>' +
+      '<div class="jx-update-secondary jx-update-secondary--2">' +
+        '<button type="button" class="jx-btn jx-btn--ghost" data-update-browser>改用浏览器下载</button>' +
+        '<button type="button" class="jx-btn jx-btn--ghost" data-update-dl-close>取消</button>' +
+      '</div>' +
+    '</div>';
+    bd.setAttribute('aria-hidden', 'false');
+    bd.className = 'jx-sheet-backdrop jx-update-sheet-backdrop is-show';
+    lockUpdateScroll();
+  };
+  JX.retryUpdateDownload = function () {
+    var info = JX._updateDownloadInfo || JX._currentUpdate;
+    JX.closeUpdateSheet();
+    JX._updateDownloading = false;
+    if (info) JX.startUpdateDownload(info);
+  };
+  JX.cancelUpdateDownload = function () {
+    JX._updateToken++;
+    JX._updateDownloading = false;
+    JX.updateExec('cancelDownload', {}, function () {}, function () {});
+    JX.closeUpdateSheet();
+    JX.toast('已取消下载', { duration: 1800 });
+  };
+  JX.onUpdateSheetBackdrop = function () {
+    if (JX._updateDownloading) return;
+    JX.closeUpdateSheet();
+  };
+  function updateReadyHTML(info) {
+    return '<div class="jx-sheet jx-dl-sheet jx-ready-sheet" role="dialog" aria-modal="true" aria-label="更新已下载">' +
+      '<div class="jx-sheet-handle"></div>' +
+      '<div class="jx-ready-icon">' + JX.icon('check') + '</div>' +
+      '<div class="jx-ready-title">更新已下载并校验通过</div>' +
+      '<div class="jx-ready-sub">戒学书院 v' + escHtml(info.version) + ' · 约 ' + escHtml(fmtSize(info.size)) + '</div>' +
+      '<div class="jx-ready-pill">SHA-256 一致 · 安装包完整</div>' +
+      '<div class="jx-update-note jx-ready-note">点击「打开安装器」后，在系统界面点「更新」即可完成安装；阅读记录、笔记与设置都会保留。如果系统没有弹出安装界面，可再次点击下方按钮。</div>' +
+      '<button type="button" class="jx-btn jx-btn--primary jx-update-go" id="jxUpdateInstall">' + JX.icon('update') + '打开安装器</button>' +
+      '<div class="jx-update-secondary jx-update-secondary--1"><button type="button" class="jx-btn jx-btn--ghost jx-ready-later" data-update-later>稍后安装</button></div>' +
+    '</div>';
+  }
+  JX.showUpdateReady = function (info, path) {
+    info = info || JX._updateDownloadInfo || JX._currentUpdate;
+    if (!info) return;
+    JX._updateDownloading = false;
+    JX._updateReady = { info: info, path: path || '' };
+    if (JX.closeUpdatePermission) JX.closeUpdatePermission();
+    if (JX.closeUpdateDialog) JX.closeUpdateDialog(false);
+    JX.closeUpdateSheet();
+    showUpdateOverlay('jxUpdateSheetBackdrop', updateReadyHTML(info), true);
+  };
+  JX.openUpdateInstaller = function (info) {
+    info = info || (JX._updateReady && JX._updateReady.info) || JX._currentUpdate;
+    if (!info) return;
+    var path = (JX._updateReady && JX._updateReady.path) || '';
+    var btn = document.getElementById('jxUpdateInstall');
+    if (btn) btn.disabled = true;
+    function reset() {
+      var b = document.getElementById('jxUpdateInstall');
+      if (b) b.disabled = false;
+    }
+    JX.updateExec('install', { path: path }, function (res) {
+      reset();
+      if (res && res.needPermission) {
+        JX.showUpdatePermission(info, 'install');
+        return;
+      }
+      if (res && res.started) {
+        JX.closeUpdateSheet();
+        JX.toast('已打开系统安装器，请在系统界面点击「更新」', { duration: 3200 });
+        return;
+      }
+      JX.toast('未能打开系统安装器，请重试或改用浏览器下载', { duration: 3000 });
+    }, function (err) {
+      reset();
+      var msg = String((err && err.message) || err || '');
+      if (/permission|权限/i.test(msg)) {
+        JX.showUpdatePermission(info, 'install');
+        return;
+      }
+      JX.toast('未能打开系统安装器：' + (msg || '请重试'), { duration: 3000 });
+    });
+  };
+  JX.startInAppPermission = function (info) {
+    info = info || JX._currentUpdate;
+    if (!info) return;
+    JX.updateExec('checkPermission', {}, function (res) {
+      if (res && res.granted) {
+        JX.startUpdateDownload(info);
+        return;
+      }
+      JX.showUpdatePermission(info, 'download');
+    }, function () {
+      JX.useBrowserDownload(info);
+    });
+  };
+  JX.startInAppUpdate = function (info) {
+    info = info || JX._currentUpdate;
+    if (!info || JX._updateFlowBusy) return;
+    if (!info.sha256 || !(info.size > 0)) {
+      JX.useBrowserDownload(info);
+      return;
+    }
+    JX._updateFlowBusy = true;
+    var btn = document.getElementById('jxUpdateGo');
+    if (btn) btn.disabled = true;
+    function reset() {
+      JX._updateFlowBusy = false;
+      var b = document.getElementById('jxUpdateGo');
+      if (b) b.disabled = false;
+    }
+    JX.ensureUpdateBridge(function (ok) {
+      if (!ok) {
+        reset();
+        JX.useBrowserDownload(info);
+        return;
+      }
+      JX.updateExec('checkCached', { sha256: info.sha256, size: info.size }, function (res) {
+        reset();
+        if (res && res.ok && res.path) {
+          JX.showUpdateReady(info, res.path);
+          return;
+        }
+        JX.startInAppPermission(info);
+      }, function () {
+        reset();
+        JX.startInAppPermission(info);
+      });
+    });
+  };
+  JX.handleUpdateEscape = function () {
+    var sheet = document.getElementById('jxUpdateSheetBackdrop');
+    if (sheet && sheet.className.indexOf('is-show') >= 0) {
+      if (!JX._updateDownloading) JX.closeUpdateSheet();
+      return true;
+    }
+    var perm = document.getElementById('jxUpdatePermBackdrop');
+    if (perm && perm.className.indexOf('is-show') >= 0) {
+      JX.dismissUpdatePermission();
+      return true;
+    }
+    var upd = document.getElementById('jxUpdateBackdrop');
+    if (upd && upd.className.indexOf('is-show') >= 0) {
+      JX.closeUpdateDialog(true);
+      return true;
+    }
+    return false;
+  };
+
   JX.checkForUpdate = function (opts) {
     opts = opts || {};
     var manual = !!opts.manual;
-    if (JX._updateBusy) {
-      if (manual) JX.toast('正在检查更新，请稍候…', { duration: 1800 });
-      return;
-    }
+    if (JX._updateBusy) return;
     JX._updateBusy = true;
     var pre = updateState();
     pre.lastCheck = Date.now();
     saveUpdateState(pre);
-    if (manual) { setUpdateBusy(true); setUpdateStatus('正在检查更新…', false); }
-    JX.fetchUpdateFeed(function (err, feed) {
+    if (manual) {
+      setUpdateBusy(true, '检查中…');
+      setUpdateStatus('正在检查更新…', false);
+    }
+    JX.fetchUpdateFeed(function (feed) {
       JX._updateBusy = false;
       if (manual) setUpdateBusy(false);
-      if (err || !feed) {
+      if (!feed) {
         if (manual) {
           setUpdateStatus('检查失败，请检查网络后重试', true);
-          JX.toast('检查更新失败，请检查网络后重试', { duration: 2800 });
+          JX.toast('检查更新失败，请检查网络后重试', { duration: 2600 });
         }
         return;
       }
       var st = updateState();
-      var info = null;
-      if (JX.compareVersions(feed.version, JX.APP_VERSION) > 0) info = updInfo(feed);
-      st.lastCheck = Date.now();
-      if (info && !manual) {
-        if (st.dismissed === info.version) info = null;
-        else if (st.snoozeVersion === info.version && Number(st.snoozeUntil) > Date.now()) info = null;
-      }
+      st.feed = feed;
       saveUpdateState(st);
-      if (info) {
+      var info = updInfo(feed);
+      if (!info) {
+        if (manual) {
+          setUpdateStatus('检查失败，请检查网络后重试', true);
+          JX.toast('检查更新失败，请检查网络后重试', { duration: 2600 });
+        }
+        return;
+      }
+      if (JX.compareVersions(info.version, JX.APP_VERSION) > 0) {
+        if (!manual) {
+          if (sessionGet(JX.UPDATE_SNOOZE_KEY) === info.version) {
+            setUpdateStatus('本次使用期间不再自动提醒，下次打开软件会再次检查更新。', false);
+            return;
+          }
+          if (updateState().dismissed === info.version) {
+            setUpdateStatus('已忽略此版本 v' + info.version + '；更新版本发布后会再提醒。', false);
+            return;
+          }
+        }
         setUpdateStatus('发现新版本 v' + info.version, false);
-        if (manual) JX.toast('发现新版本 v' + info.version, { duration: 1800 });
+        if (manual) JX.toast('发现新版本 v' + info.version, { duration: 2200 });
         JX.showUpdateDialog(info);
       } else if (manual) {
         var msg = '当前已是最新版本（v' + JX.APP_VERSION + '）';
@@ -1154,9 +1653,17 @@
     var testing = !!window.JX_UPDATE_TEST;
     if (!testing && !/\/android_asset\//.test(window.location.pathname || '')) return;
     if (navigator.onLine === false) return;
-    var st = updateState();
-    if (Date.now() - (Number(st.lastCheck) || 0) < JX.UPDATE_INTERVAL) return;
-    setTimeout(function () { JX.checkForUpdate({ manual: false }); }, 500);
+    if (JX.updateSessionChecked()) return;
+    sessionSet(JX.UPDATE_LAUNCH_KEY, '1');
+    var cached = updateState().feed;
+    if (cached && validFeed(cached) && JX.compareVersions(cached.version, JX.APP_VERSION) > 0) {
+      var cachedInfo = updInfo(cached);
+      if (cachedInfo && !JX.isUpdateSuppressed(cachedInfo.version)) {
+        setUpdateStatus('发现新版本 v' + cachedInfo.version, false);
+        JX.showUpdateDialog(cachedInfo);
+      }
+    }
+    setTimeout(function () { JX.checkForUpdate({ manual: false }); }, 380);
   };
 
   /* ------------------------------------------------------------------ *
@@ -1228,11 +1735,23 @@
       if (ob) { e.preventDefault(); JX.closeSheet(); JX.openBackup(); return; }
       if (closest(t, '[data-update-check]')) { e.preventDefault(); JX.checkForUpdate({ manual: true }); return; }
       if (closest(t, '[data-update-auto]')) { e.preventDefault(); JX.saveSettings({ autoUpdate: !JX.getSettings().autoUpdate }); return; }
-      if (closest(t, '#jxUpdateGo')) { e.preventDefault(); JX.openUpdateDownload(); return; }
+      if (closest(t, '#jxUpdateGo')) { e.preventDefault(); JX.startInAppUpdate(); return; }
+      if (closest(t, '[data-update-browser]')) { e.preventDefault(); JX.useBrowserDownload(); return; }
+      if (closest(t, '#jxUpdatePermGo')) { e.preventDefault(); JX.openUpdateInstallSettings(); return; }
+      if (closest(t, '[data-update-perm-close]')) { e.preventDefault(); JX.dismissUpdatePermission(); return; }
+      if (closest(t, '[data-update-dl-cancel]')) { e.preventDefault(); JX.cancelUpdateDownload(); return; }
+      if (closest(t, '[data-update-dl-retry]')) { e.preventDefault(); JX.retryUpdateDownload(); return; }
+      if (closest(t, '[data-update-dl-close]')) { e.preventDefault(); JX.closeUpdateSheet(); return; }
+      if (closest(t, '#jxUpdateInstall')) { e.preventDefault(); JX.openUpdateInstaller(); return; }
+      if (closest(t, '[data-update-later]')) { e.preventDefault(); JX.closeUpdateSheet(); return; }
       if (closest(t, '[data-update-ignore]')) { e.preventDefault(); JX.ignoreUpdate(); return; }
       if (closest(t, '[data-update-close]')) { e.preventDefault(); JX.closeUpdateDialog(true); return; }
       var ubd = closest(t, '#jxUpdateBackdrop');
       if (ubd && ubd === t) { JX.closeUpdateDialog(true); return; }
+      var pbd = closest(t, '#jxUpdatePermBackdrop');
+      if (pbd && pbd === t) { JX.dismissUpdatePermission(); return; }
+      var sbd = closest(t, '#jxUpdateSheetBackdrop');
+      if (sbd && sbd === t) { JX.onUpdateSheetBackdrop(); return; }
       var bd = closest(t, '#jxSheetBackdrop');
       if (bd && bd === t) { JX.closeSheet(); return; }
       var sw = closest(t, '[data-theme-swatch]');
@@ -1256,8 +1775,7 @@
     }, false);
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' || e.keyCode === 27) {
-        var ub = document.getElementById('jxUpdateBackdrop');
-        if (ub && hasClass(ub, 'is-show')) { JX.closeUpdateDialog(true); return; }
+        if (JX.handleUpdateEscape()) return;
         var bb = document.getElementById('jxBackupBackdrop');
         if (bb && hasClass(bb, 'is-show')) { JX.closeBackup(); return; }
         var b = document.getElementById('jxSheetBackdrop');
@@ -1278,6 +1796,7 @@
     JX.initSheet();
     JX.initDelegates();
     JX.initTopbarScroll();
+    JX.initUpdateEvents();
     JX.maybeAutoCheckUpdate();
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', JX.init, false);

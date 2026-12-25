@@ -1,20 +1,20 @@
 {
   "app": "jxsy-reader",
-  "version": "1.5.1-reader",
-  "tag": "v1.5.1-reader",
+  "version": "1.6.0-reader",
+  "tag": "v1.6.0-reader",
   "date": "2026-12-25",
-  "size": 48276616,
-  "sha256": "277a8a854b9321b1ae9562204658d8cc3dbf7a5adc9b0b82a424f8ecb4c97f6d",
+  "size": 48284959,
+  "sha256": "f0aca18199f7ba4c808216c4a0eee4520f602dac62fc745f6b7cb96ff257fe74",
   "notes": [
-    "更新推送验证版本：内置版本号升至 1.5.1-reader，用于测试「检查更新 → 自动弹窗 → 去更新下载安装」的完整流程。",
-    "功能与 v1.5.0-reader 相同；从 v1.5.0 覆盖安装会保留阅读记录、笔记、划线与设置。",
-    "点「去更新」会复制免 VPN 下载链接并尝试打开浏览器，不会自动下载或安装。",
-    "安装后在设置里再次检查更新，应显示「当前已是最新版本（v1.5.1-reader）」；也可先测试「稍后提醒」或「忽略此版本」。"
+    "启动即检查更新：每次打开软件自动检查一次，发现新版本立即弹窗提醒（不再有 6 小时间隔；同一会话内翻页不重复检查）。",
+    "应用内更新：点「立即更新」在软件内下载安装包（自动切换免 VPN 镜像、显示进度与剩余时间、可取消/重试），校验大小与 SHA-256 后调起系统安装器；首次需允许「安装未知应用」，系统安装时还会再确认一次。",
+    "这是应用内更新基线版：请先安装本版；随后发布的 v1.6.1-reader 用于验证「启动弹窗 → 应用内下载 → 系统安装 → 覆盖升级」全流程，阅读记录、笔记、划线与设置都会保留。",
+    "保留浏览器下载与手动检查；稍后提醒仅本次启动有效，忽略此版本仍永久跳过自动弹窗。"
   ],
   "links": {
     "primary": "https://gh-proxy.com/https://github.com/1suien/JieXueShuYuan/releases/latest/download/jiexue.apk",
     "mirror": "https://gh-proxy.org/https://github.com/1suien/JieXueShuYuan/releases/latest/download/jiexue.apk",
     "github": "https://github.com/1suien/JieXueShuYuan/releases/latest/download/jiexue.apk",
-    "page": "https://github.com/1suien/JieXueShuYuan/releases/tag/v1.5.1-reader"
+    "page": "https://github.com/1suien/JieXueShuYuan/releases/tag/v1.6.0-reader"
   }
 }
