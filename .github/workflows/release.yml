@@ -61,6 +61,8 @@ jobs:
           echo "assets: $ASSET, $STABLE"
           ls -l "$ASSET" "$STABLE"
           sha256sum "$ASSET" "$STABLE"
+          echo "purge jsDelivr feed cache"
+          curl -fsS -m 20 "https://purge.jsdelivr.net/gh/${GITHUB_REPOSITORY}@main/docs/updates.json" >/dev/null || true
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
             gh release upload "$TAG" "./$ASSET" "./$STABLE" --repo "$REPO" --clobber
             gh release edit "$TAG" --repo "$REPO" --title "$TITLE" --notes-file "$NOTES" --draft=false
