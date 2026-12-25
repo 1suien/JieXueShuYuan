@@ -6,7 +6,7 @@
 
   var JX = window.JX = window.JX || {};
   var PREFIX = 'jx:';
-  JX.APP_VERSION = '1.5.0-reader';
+  JX.APP_VERSION = '1.5.1-reader';
 
   /* ------------------------------------------------------------------ *
    * Small helpers

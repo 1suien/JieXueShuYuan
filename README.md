@@ -2,7 +2,7 @@
 
 > 在原版《戒学书院》APK 的基础上重做网页界面并补齐阅读功能；Android 端（Manifest、资源、Cordova 运行时、dex）保持原样，**只替换 `assets/www`**。除可选的「更新检查」会读取版本信息外完全离线；无广告、无统计，不上传任何阅读数据。
 
-[下载安装](#下载安装) · [本版更新](#本版更新v150-reader) · [功能](#功能) · [截图](#截图) · [构建](#从源码构建) · [测试](#测试) · [已知限制](#已知限制) · [版权与许可](#版权与许可)
+[下载安装](#下载安装) · [本版更新](#本版更新v151-reader) · [功能](#功能) · [截图](#截图) · [构建](#从源码构建) · [测试](#测试) · [已知限制](#已知限制) · [版权与许可](#版权与许可)
 
 ## 下载安装
 
@@ -10,8 +10,8 @@
   - 国内加速（免 VPN）：<https://gh-proxy.com/https://github.com/1suien/JieXueShuYuan/releases/latest/download/jiexue.apk>
   - 备用加速：<https://gh-proxy.org/https://github.com/1suien/JieXueShuYuan/releases/latest/download/jiexue.apk>
   - GitHub 原链（网络可直连 GitHub 时使用）：<https://github.com/1suien/JieXueShuYuan/releases/latest/download/jiexue.apk>
-- 当前版本 **v1.5.0-reader**：[发布说明](docs/RELEASE-v1.5.0-reader.md) · [版本页](https://github.com/1suien/JieXueShuYuan/releases/tag/v1.5.0-reader) · [带版本号 APK](https://github.com/1suien/JieXueShuYuan/releases/download/v1.5.0-reader/JieXueShuYuan-1.5.0-reader.apk)
-- 历史版本：[v1.4.0-reader](docs/RELEASE-v1.4.0-reader.md) · [v1.3.0-reader](docs/RELEASE-v1.3.0-reader.md) · [v1.2.0-reader](docs/RELEASE-v1.2.0-reader.md) · [v1.1.0-reader](docs/RELEASE-v1.1.0-reader.md) · [v1.0.0-reader](docs/RELEASE-v1.0.0-reader.md)
+- 当前版本 **v1.5.1-reader**（更新推送验证版）：[发布说明](docs/RELEASE-v1.5.1-reader.md) · [版本页](https://github.com/1suien/JieXueShuYuan/releases/tag/v1.5.1-reader) · [带版本号 APK](https://github.com/1suien/JieXueShuYuan/releases/download/v1.5.1-reader/JieXueShuYuan-1.5.1-reader.apk)
+- 历史版本：[v1.5.0-reader](docs/RELEASE-v1.5.0-reader.md) · [v1.4.0-reader](docs/RELEASE-v1.4.0-reader.md) · [v1.3.0-reader](docs/RELEASE-v1.3.0-reader.md) · [v1.2.0-reader](docs/RELEASE-v1.2.0-reader.md) · [v1.1.0-reader](docs/RELEASE-v1.1.0-reader.md) · [v1.0.0-reader](docs/RELEASE-v1.0.0-reader.md)
 
 > **关于固定链接**：`releases/latest/download/jiexue.apk` 中的 `latest` 永远指向最新一次正式发布，`jiexue.apk` 为固定文件名，收藏一次即可长期使用；每次发布都会同时上传 `jiexue.apk` 与带版本号的 `JieXueShuYuan-<版本>.apk`。`gh-proxy.com` / `gh-proxy.org` 是第三方公共加速代理，不在本仓库控制范围内；若某个入口失效，请换另一个或使用 GitHub 原链。
 >
@@ -21,9 +21,9 @@
 
 | 项 | 值 |
 | --- | --- |
-| 安装包 | `jiexue.apk`（固定文件名）= `JieXueShuYuan-1.5.0-reader.apk`（带版本号；仓库内为 `dist/戒学书院-1.0-阅读增强.apk`） |
+| 安装包 | `jiexue.apk`（固定文件名）= `JieXueShuYuan-1.5.1-reader.apk`（带版本号；仓库内为 `dist/戒学书院-1.0-阅读增强.apk`） |
 | 大小 | 48,276,616 字节（约 46.0 MiB；原版 43,873,387 字节，增约 4.4 MB） |
-| SHA-256 | `47ce2afe04629d477708b53eb36f1a6942a5839c4015e6ebe11036a2ebfb34e1` |
+| SHA-256 | `277a8a854b9321b1ae9562204658d8cc3dbf7a5adc9b0b82a424f8ecb4c97f6d` |
 | 包名 / 版本 | `com.miyi.htudy` / 1.0（versionCode 10000，未改） |
 | SDK | minSdk 14，targetSdk 26（未改） |
 | 签名 | 本地调试密钥（`CN=Android Debug`），v1 + v2 + v3 校验通过 |
@@ -31,22 +31,20 @@
 > **安装说明**
 >
 > - 之前装的是**原版**或**其他签名**的版本：必须先卸载旧版再安装（重打包签名与原版不同，Android 不会覆盖安装）；卸载会清除旧版应用数据。
-> - 之前装的是本仓库 **v1.0.0-reader / v1.1.0-reader / v1.2.0-reader / v1.3.0-reader / v1.4.0-reader**：签名相同、versionCode 相同，通常可以直接覆盖安装，**阅读记录 / 笔记 / 划线 / 设置会保留**。若系统不允许覆盖，再卸载重装（会清空数据）。
+> - 之前装的是本仓库 **v1.0.0-reader / v1.1.0-reader / v1.2.0-reader / v1.3.0-reader / v1.4.0-reader / v1.5.0-reader**：签名相同、versionCode 相同，通常可以直接覆盖安装，**阅读记录 / 笔记 / 划线 / 设置会保留**。若系统不允许覆盖，再卸载重装（会清空数据）。
 > - **升级或卸载重装前，建议先在「设置 → 备份与恢复」里生成并保存一份备份码**（v1.3.0 新增）；恢复时可一键找回主题、进度、记录、笔记和划线。
 > - 书签功能已在 v1.2.0 移除：旧版保存的书签不再显示，但不影响阅读记录、笔记与进度。
 > - 调试签名适合侧载 / 自用；如需长期分发或上架，请用正式密钥重新签名（见[构建](#从源码构建)）。
 
-## 本版更新（v1.5.0-reader）
+## 本版更新（v1.5.1-reader · 更新推送验证版）
 
-- **更新推送（免 VPN）**：阅读设置新增「更新推送」与「自动弹窗提醒」开关。选择「检查更新」即可读取仓库更新源；发现新版本时弹窗显示版本号、日期、大小、更新说明与免 VPN 下载地址。
-- **自动检查**：Android App 内首次打开后自动检查（最多每 6 小时一次），发现新版本自动弹窗；可在设置中关闭开关，关闭后仍可手动检查。浏览器预览 / 桌面环境只做手动检查，不自动发起请求。
-- **弹窗操作**：「去更新」会复制免 VPN 下载链接并尝试打开系统浏览器（Android App 内动态加载原版 Cordova InAppBrowser 以 `_system` 打开；失败时保留已复制链接，不导航当前页面）；**不自动下载、不自动安装**。「稍后提醒」24 小时内不再自动弹出；「忽略此版本」不再提示该版本（手动检查仍会显示）。更新与升级会保留阅读记录、笔记、划线与设置。
-- **更新源**：`docs/updates.json` 随 `main` 分支发布，含 `version` / `size` / `sha256` / 更新说明 / 免 VPN 下载地址；App 会并行尝试 `gh-proxy.com`、`gh-proxy.org`、jsDelivr 与 GitHub raw 四个入口，取最先成功的有效响应；全部失败时自动检查静默、手动检查提示失败。
-- **发布流程**：`release.yml` 在发布前校验 `docs/updates.json` 的 version / tag / size / sha256 与当前 tag 和 APK 一致，避免推送错误的更新信息。
-- 新增 `tests/v15.mjs`（60 项）覆盖更新入口、手动检查（有更新 / 无更新 / 失败）、自动弹窗、稍后 / 忽略、关闭自动提醒、多源回退、版本比较、复制 / 打开链接钩子与 320px 适配。
+- **更新推送验证版**：相对 v1.5.0 只把 App 内置版本号从 `1.5.0-reader` 升为 `1.5.1-reader`，用于验证「v1.5.0 打开后检查更新 → 弹窗提示 v1.5.1 → 去更新下载安装 → 新版不再提示」的完整流程；功能与 v1.5.0 完全相同。
+- **如何验证**：先安装 [v1.5.0-reader 的带版本号 APK](https://github.com/1suien/JieXueShuYuan/releases/download/v1.5.0-reader/JieXueShuYuan-1.5.0-reader.apk)（已安装可跳过）。打开并联网：如果最近 6 小时内没有自动检查过，约 0.5 秒后会**自动弹窗**提示 `v1.5.1-reader`；如果已检查过（6 小时节流中），进入「设置 → 更新推送」点「检查更新」即可立即弹窗（手动检查不受 6 小时限制）。
+- 弹窗里可测试「稍后提醒」「忽略此版本」「去更新」；用「去更新」或手动下载 v1.5.1 覆盖安装后，设置页应显示 `v1.5.1-reader`，再次检查应显示「当前已是最新版本（v1.5.1-reader）」。
+- **v1.5.0 新增功能照常**：阅读设置「更新推送」、手动检查、自动弹窗提醒、稍后提醒 / 忽略此版本、免 VPN 四路更新源（`docs/updates.json`）、动态 Cordova InAppBrowser 打开系统浏览器、发布前 feed 校验等；本轮只更新了 `tests/v15.mjs` 的版本断言（仍 60 项）与 `docs/updates.json`。
 - 继续保留 v1.4.0 的**上一篇 / 下一篇修复**、v1.3.0 的**备份与恢复**和**固定下载链接**；v1.2.0 的正文划线 / 选区记笔记、去书签，v1.1.0 的记录续读、位置笔记、整本读完标记也都保留。
 
-完整说明见 [docs/RELEASE-v1.5.0-reader.md](docs/RELEASE-v1.5.0-reader.md)。
+完整说明见 [docs/RELEASE-v1.5.1-reader.md](docs/RELEASE-v1.5.1-reader.md)。
 
 ## 功能
 
@@ -95,7 +93,7 @@
 **更新推送**
 - 入口：设置（阅读页 `Aa`）→「更新推送」→「检查更新」；「自动弹窗提醒」开关控制自动检查与自动弹窗，默认开启
 - 手动检查：四个更新源并行读取 `docs/updates.json`，显示「检查中… / 当前已是最新版本 / 发现新版本 vX / 检查失败，请稍后重试」
-- 自动检查：Android App 内（`/android_asset/` 页面）首次打开后约 0.5 秒检查一次，最多每 6 小时一次；读取失败静默；仅当更新源版本高于当前版本（1.5.0-reader）时弹窗
+- 自动检查：Android App 内（`/android_asset/` 页面）首次打开后约 0.5 秒检查一次，最多每 6 小时一次；读取失败静默；仅当更新源版本高于当前版本（1.5.1-reader）时弹窗
 - 弹窗：版本号、发布日期、大小、更新说明、免 VPN 下载地址；「去更新」复制链接并尝试打开系统浏览器；「稍后提醒」24 小时；「忽略此版本」；不自动下载安装
 - 隐私：只请求版本 JSON，不上传阅读数据；关闭自动提醒后 App 不会自动发起更新检查
 
@@ -190,7 +188,7 @@ node tests/v15.mjs     # 更新检查/自动弹窗/稍后提醒/忽略/多源回
 - `e2e.mjs`、`edge.mjs`、`v11.mjs`（50 项）、`v12.mjs`（68 项）、`v13.mjs`（35 项）、`v14.mjs`（26 项）、`v15.mjs`（60 项）均 ALL PASSED，无页面错误；截图见 `tests/shots/`，README 使用的截图见 `docs/screenshots/`。
 - 1902 篇文章文本校验：缺失 0，文本差异 0。
 - APK：`aapt2 dump badging` 包名/标签/权限/SDK 与原版一致；1992 个条目；`zipalign -c -p -v 4` 通过；`apksigner verify` v1/v2/v3 通过；解包核对已无书签按钮/页签/API，包含选区、笔记、备份与更新推送/弹窗脚本；v14 用真实点击验证了上一篇 / 下一篇在同书、跨书和续读参数下的跳转。
-- 固定链接与镜像（v1.5.0 发布后校验）：`releases/latest/download/jiexue.apk`、`gh-proxy.com`、`gh-proxy.org` 下载到的文件大小与 SHA-256 与上表一致；`docs/updates.json` 的四个入口返回的 `version` / `size` / `sha256` 与上表一致。
+- 固定链接与镜像（v1.5.1 发布后校验）：`releases/latest/download/jiexue.apk`、`gh-proxy.com`、`gh-proxy.org` 下载到的文件大小与 SHA-256 与上表一致；`docs/updates.json` 的四个入口返回的 `version` / `size` / `sha256` 与上表一致。
 
 ## 已知限制
 
@@ -204,7 +202,7 @@ node tests/v15.mjs     # 更新检查/自动弹窗/稍后提醒/忽略/多源回
 - **更新推送**：没有后台推送或系统通知，只有打开 App 后（自动检查，最多每 6 小时一次）或在阅读设置里手动检查时才会发现新版本并弹窗；App 未运行期间不会提醒。更新源 `docs/updates.json` 通过 GitHub raw、jsDelivr、`gh-proxy.com`、`gh-proxy.org` 并行读取，任一入口可用即可，镜像可用性不在本仓库控制范围内；全部失败时自动检查静默、手动检查提示失败。更新弹窗只提醒并复制下载链接，**不会自动下载或安装**；忽略 / 稍后记录保存在本机。更新检查只读取版本 JSON，不上传阅读数据。动态 Cordova InAppBrowser 打开系统浏览器的路径未在真机验证（失败会保留已复制链接）。
 - 未连接真机，未做真机安装测试；页面、选区/划线、备份/恢复、更新推送弹窗（更新源用 Playwright 模拟）均用 Chromium 在 390×844、320×640、820×1000 下自动化验证，真实网络与 App 内自动检查未做端到端验证。硬件返回键沿用 Cordova WebView 默认历史返回（与原版一致）。
 - 签名是本地调试密钥，适合侧载；若需长期分发/上架，建议用正式密钥重新签名（改 `JX_KEYSTORE` 即可）。换钥匙后需卸载旧版再装。
-- 包名、版本号、安卓清单与权限均未改；`versionName` 仍为 1.0。本项目用发布 tag 区分版本（如 `v1.0.0-reader`、`v1.1.0-reader`、`v1.2.0-reader`、`v1.3.0-reader`、`v1.4.0-reader`、`v1.5.0-reader`）。
+- 包名、版本号、安卓清单与权限均未改；`versionName` 仍为 1.0。本项目用发布 tag 区分版本（如 `v1.0.0-reader`、`v1.1.0-reader`、`v1.2.0-reader`、`v1.3.0-reader`、`v1.4.0-reader`、`v1.5.0-reader`、`v1.5.1-reader`）。
 
 ## 版权与许可
 

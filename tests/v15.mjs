@@ -24,8 +24,8 @@ const feedHigh = {
   }
 };
 const feedSame = JSON.parse(JSON.stringify(feedHigh));
-feedSame.version = '1.5.0-reader';
-feedSame.tag = 'v1.5.0-reader';
+feedSame.version = '1.5.1-reader';
+feedSame.tag = 'v1.5.1-reader';
 feedSame.notes = ['当前版本。'];
 
 let mode = 'high';
@@ -59,11 +59,11 @@ try {
   await page.evaluate(() => { try { localStorage.clear(); } catch (e) {} });
   await page.reload({ waitUntil: 'load' });
   await sleep(300);
-  check('update: API loaded', await page.evaluate(() => typeof JX.compareVersions === 'function' && JX.APP_VERSION === '1.5.0-reader'));
+  check('update: API loaded', await page.evaluate(() => typeof JX.compareVersions === 'function' && JX.APP_VERSION === '1.5.1-reader'));
   check('update: version compare', JSON.stringify(await page.evaluate(() => [
-    JX.compareVersions('1.6.0-reader', '1.5.0-reader'),
-    JX.compareVersions('v1.5.0-reader', '1.5.0-reader'),
-    JX.compareVersions('1.4.9-reader', '1.5.0-reader'),
+    JX.compareVersions('1.6.0-reader', '1.5.1-reader'),
+    JX.compareVersions('v1.5.1-reader', '1.5.1-reader'),
+    JX.compareVersions('1.4.9-reader', '1.5.1-reader'),
     JX.compareVersions('1.10.0-reader', '1.9.9-reader')
   ])) === '[1,0,-1,1]');
   await sleep(900);
@@ -74,7 +74,7 @@ try {
   await page.waitForSelector('#jxSheetBackdrop.is-show');
   await sleep(200);
   check('update: settings rows exist', await page.locator('[data-update-check]').count() === 1 && await page.locator('[data-update-auto]').count() === 1);
-  check('update: app version shown', (await page.locator('[data-app-version]').first().textContent()).trim() === '1.5.0-reader');
+  check('update: app version shown', (await page.locator('[data-app-version]').first().textContent()).trim() === '1.5.1-reader');
   check('update: auto switch on by default', await page.getAttribute('[data-update-auto]', 'aria-checked') === 'true');
   check('update: status hidden initially', await page.evaluate(() => { const e = document.getElementById('jxUpdateStatus'); return !!e && e.hidden; }));
   check('update: sheet note mentions update check', (await page.locator('.jx-sheet-note').innerText()).includes('更新检查'));
