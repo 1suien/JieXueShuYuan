@@ -1,21 +1,21 @@
 {
   "app": "jxsy-reader",
-  "version": "1.6.0-reader",
-  "tag": "v1.6.0-reader",
+  "version": "1.6.1-reader",
+  "tag": "v1.6.1-reader",
   "date": "2026-12-25",
   "size": 48284959,
-  "sha256": "0e7dee571940716c5d5378f1da4304f459e0712cdebb25bffb7a418ab859bb93",
+  "sha256": "539745f026bb7b3f64c72417a54b6079eddcfa3ea5e352e75d3e5592de4ffba5",
   "notes": [
-    "启动即检查更新：每次打开软件自动检查一次，发现新版本立即弹窗提醒（不再有 6 小时间隔；同一会话内翻页不重复检查）。",
-    "应用内更新：点「立即更新」在软件内下载安装包（自动切换免 VPN 镜像、显示进度与剩余时间、可取消/重试），校验大小与 SHA-256 后调起系统安装器；首次需允许「安装未知应用」，系统安装时还会再确认一次。",
-    "这是应用内更新基线版：请先安装本版；随后发布的 v1.6.1-reader 用于验证「启动弹窗 → 应用内下载 → 系统安装 → 覆盖升级」全流程，阅读记录、笔记、划线与设置都会保留。",
-    "保留浏览器下载与手动检查；稍后提醒仅本次启动有效，忽略此版本仍永久跳过自动弹窗。",
-    "更新源优先 gh-proxy.com / gh-proxy.org / GitHub raw，jsDelivr（@latest）仅作兜底，避免分支缓存陈旧时漏掉新版本。"
+    "应用内更新测试版：从 v1.6.0-reader 基线启动后，会自动弹出本版本更新；点「立即更新」在软件内下载安装包、校验大小与 SHA-256，再调起系统安装器，覆盖安装后阅读记录、笔记、划线与设置都会保留。",
+    "更新源已修正：优先 gh-proxy.com / gh-proxy.org / GitHub raw 三个主源；jsDelivr 改用 @latest 且仅作兜底，不再使用可能陈旧的 @main 分支缓存，避免漏掉新版本。",
+    "v1.6.0-reader 基线已同步修正更新源并重新发布（SHA-256 0e7dee57…）；如你安装的是旧版 v1.6.0 初版（f0aca181…），请先到版本页重新安装 v1.6.0 基线，再测试应用内更新。",
+    "首次应用内更新需允许「安装未知应用」，系统安装时还会再确认一次；下载或权限失败可改用「浏览器下载」。稍后提醒仅本次启动有效，忽略此版本永久跳过自动弹窗。",
+    "从 v1.5.1 及更早版本升级：旧版没有应用内更新，仍需先手动安装（可先装 v1.6.0 基线再测应用内更新）。"
   ],
   "links": {
     "primary": "https://gh-proxy.com/https://github.com/1suien/JieXueShuYuan/releases/latest/download/jiexue.apk",
     "mirror": "https://gh-proxy.org/https://github.com/1suien/JieXueShuYuan/releases/latest/download/jiexue.apk",
     "github": "https://github.com/1suien/JieXueShuYuan/releases/latest/download/jiexue.apk",
-    "page": "https://github.com/1suien/JieXueShuYuan/releases/tag/v1.6.0-reader"
+    "page": "https://github.com/1suien/JieXueShuYuan/releases/tag/v1.6.1-reader"
   }
 }

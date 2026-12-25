@@ -10,8 +10,9 @@
   - 国内加速（免 VPN）：<https://gh-proxy.com/https://github.com/1suien/JieXueShuYuan/releases/latest/download/jiexue.apk>
   - 备用加速：<https://gh-proxy.org/https://github.com/1suien/JieXueShuYuan/releases/latest/download/jiexue.apk>
   - GitHub 原链（网络可直连 GitHub 时使用）：<https://github.com/1suien/JieXueShuYuan/releases/latest/download/jiexue.apk>
-- 当前版本 **v1.6.0-reader**（应用内更新基线版）：[发布说明](docs/RELEASE-v1.6.0-reader.md) · [版本页](https://github.com/1suien/JieXueShuYuan/releases/tag/v1.6.0-reader) · [带版本号 APK](https://github.com/1suien/JieXueShuYuan/releases/download/v1.6.0-reader/JieXueShuYuan-1.6.0-reader.apk)
-- 历史版本：[v1.5.1-reader](docs/RELEASE-v1.5.1-reader.md) · [v1.5.0-reader](docs/RELEASE-v1.5.0-reader.md) · [v1.4.0-reader](docs/RELEASE-v1.4.0-reader.md) · [v1.3.0-reader](docs/RELEASE-v1.3.0-reader.md) · [v1.2.0-reader](docs/RELEASE-v1.2.0-reader.md) · [v1.1.0-reader](docs/RELEASE-v1.1.0-reader.md) · [v1.0.0-reader](docs/RELEASE-v1.0.0-reader.md)
+- 当前版本 **v1.6.1-reader**（应用内更新测试版）：[发布说明](docs/RELEASE-v1.6.1-reader.md) · [版本页](https://github.com/1suien/JieXueShuYuan/releases/tag/v1.6.1-reader) · [带版本号 APK](https://github.com/1suien/JieXueShuYuan/releases/download/v1.6.1-reader/JieXueShuYuan-1.6.1-reader.apk)
+- 更新测试基线 **v1.6.0-reader**（已修正重发）：[发布说明](docs/RELEASE-v1.6.0-reader.md) · [固定版本 APK](https://github.com/1suien/JieXueShuYuan/releases/download/v1.6.0-reader/JieXueShuYuan-1.6.0-reader.apk)（先装它，再在 App 内更新到 v1.6.1）
+- 历史版本：[v1.6.0-reader](docs/RELEASE-v1.6.0-reader.md) · [v1.5.1-reader](docs/RELEASE-v1.5.1-reader.md) · [v1.5.0-reader](docs/RELEASE-v1.5.0-reader.md) · [v1.4.0-reader](docs/RELEASE-v1.4.0-reader.md) · [v1.3.0-reader](docs/RELEASE-v1.3.0-reader.md) · [v1.2.0-reader](docs/RELEASE-v1.2.0-reader.md) · [v1.1.0-reader](docs/RELEASE-v1.1.0-reader.md) · [v1.0.0-reader](docs/RELEASE-v1.0.0-reader.md)
 
 > **关于固定链接**：`releases/latest/download/jiexue.apk` 中的 `latest` 永远指向最新一次正式发布，`jiexue.apk` 为固定文件名，收藏一次即可长期使用；每次发布都会同时上传 `jiexue.apk` 与带版本号的 `JieXueShuYuan-<版本>.apk`。`gh-proxy.com` / `gh-proxy.org` 是第三方公共加速代理，不在本仓库控制范围内；若某个入口失效，请换另一个或使用 GitHub 原链。
 >
@@ -21,10 +22,10 @@
 
 | 项 | 值 |
 | --- | --- |
-| 安装包 | `jiexue.apk`（固定文件名）= `JieXueShuYuan-1.6.0-reader.apk`（带版本号；仓库内为 `dist/戒学书院-1.0-阅读增强.apk`） |
+| 安装包 | `jiexue.apk`（固定文件名）= `JieXueShuYuan-1.6.1-reader.apk`（带版本号；仓库内为 `dist/戒学书院-1.0-阅读增强.apk`） |
 | 大小 | 48,284,959 字节（约 46.1 MiB；原版 43,873,387 字节，增约 4.4 MB） |
-| SHA-256 | `0e7dee571940716c5d5378f1da4304f459e0712cdebb25bffb7a418ab859bb93` |
-| 包名 / 版本 | `com.miyi.htudy` / 1.6.0（versionCode 10001；v1.6.0 起随发布递增） |
+| SHA-256 | `539745f026bb7b3f64c72417a54b6079eddcfa3ea5e352e75d3e5592de4ffba5` |
+| 包名 / 版本 | `com.miyi.htudy` / 1.6.1（versionCode 10002；v1.6.0 为 10001，v1.6.0 起随发布递增） |
 | SDK | minSdk 14，targetSdk 26（未改） |
 | 权限 | 原版权限 + `android.permission.REQUEST_INSTALL_PACKAGES`（仅用于调起系统安装器） |
 | 签名 | 本地调试密钥（`CN=Android Debug`），v1 + v2 + v3 校验通过 |
@@ -32,24 +33,33 @@
 > **安装说明**
 >
 > - 之前装的是**原版**或**其他签名**的版本：必须先卸载旧版再安装（重打包签名与原版不同，Android 不会覆盖安装）；卸载会清除旧版应用数据。
-> - 之前装的是本仓库 **v1.0.0-reader 至 v1.5.1-reader**：签名相同；本版 versionCode 升为 **10001**（旧版 10000），通常可以直接覆盖安装，**阅读记录 / 笔记 / 划线 / 设置会保留**。若系统不允许覆盖，再卸载重装（会清空数据）。
-- **v1.5.1 及更早版本没有应用内更新**：升级到 v1.6.0 需要像以前一样手动下载覆盖；从 v1.6.0 起，后续版本可在 App 内「立即更新」。首次应用内更新时，Android 8+ 会要求允许「安装未知应用」（系统设置里打开一次即可），系统安装器还会再确认一次。
+> - 之前装的是本仓库 **v1.0.0-reader 至 v1.5.1-reader**：签名相同；本版 versionCode 升为 **10002**（v1.6.0 为 10001，旧版 10000），通常可以直接覆盖安装，**阅读记录 / 笔记 / 划线 / 设置会保留**。若系统不允许覆盖，再卸载重装（会清空数据）。
+- **v1.5.1 及更早版本没有应用内更新**：升级到 v1.6.0/v1.6.1 仍需手动下载覆盖；从 v1.6.0 起，后续版本可在 App 内「立即更新」。想验证应用内更新：先装 **v1.6.0-reader 修正基线**，再在 App 内更新到 **v1.6.1-reader**。首次应用内更新时，Android 8+ 会要求允许「安装未知应用」（系统设置里打开一次即可），系统安装器还会再确认一次。
 > - **升级或卸载重装前，建议先在「设置 → 备份与恢复」里生成并保存一份备份码**（v1.3.0 新增）；恢复时可一键找回主题、进度、记录、笔记和划线。
 > - 书签功能已在 v1.2.0 移除：旧版保存的书签不再显示，但不影响阅读记录、笔记与进度。
 > - 调试签名适合侧载 / 自用；如需长期分发或上架，请用正式密钥重新签名（见[构建](#从源码构建)）。
 
-## 本版更新（v1.6.0-reader · 应用内更新基线版）
+## 本版更新（v1.6.1-reader · 应用内更新测试版）
 
-- **启动即弹更新**：每次打开软件自动检查一次更新源（不再有 6 小时间隔；同一会话内翻页不重复检查）；发现新版本立即弹出「发现新版本」弹窗。若本机已有上次缓存的更新源，先用缓存立即判断，同时后台刷新。
-- **更新源更稳**：`gh-proxy.com` / `gh-proxy.org` / GitHub raw 三个主源优先；`jsDelivr @latest` 仅作兜底，避免 `@main` 分支缓存陈旧时误判「当前已是最新版本」。
-- **应用内更新**：弹窗主按钮改为「立即更新」：在软件内下载安装包（自动在 `gh-proxy.com` → `gh-proxy.org` → GitHub 原链之间切换；显示百分比、已下载 / 总大小、剩余时间、当前线路；可取消、失败可重试），下载完成后校验大小与 SHA-256，通过后点「打开安装器」调起系统安装器；不会在后台悄悄下载或安装。
-- **首次授权引导**：Android 8+ 首次应用内更新需允许「安装未知应用」；弹窗会引导去系统设置，打开后返回软件自动继续；系统安装时还会再确认一次。Android 7 及以下无需该授权。若权限未开、下载失败或校验失败，可改用「浏览器下载」兜底。
-- **稍后提醒改为本次启动有效**：关闭后本次启动不再自动弹出，下次打开再提醒；「忽略此版本」仍永久跳过（手动检查 / 立即更新仍可看到）；设置里的「自动弹窗提醒」开关保留。
-- **安装包变化**：新增原生插件 `classes2.dex`（`com.miyi.htudy.UpdatePlugin`）、`REQUEST_INSTALL_PACKAGES` 权限、`config.xml` 插件注册；`versionCode` 10000 → **10001**、`versionName` 1.0 → **1.6.0**。原版资源、Cordova 运行时与原始 `classes.dex` 不变；62 部书、1902 篇正文不变。
-- **本版为基线版**：v1.5.1 及更早版本无法应用内升级，请先手动安装本版；随后发布的 **v1.6.1-reader** 用于验证「v1.6.0 启动弹窗 → 应用内下载校验 → 系统安装 → 覆盖升级」完整流程。
-- 保留 v1.5.0 的更新源 / 手动检查 / 自动弹窗开关 / 忽略此版本，v1.4.0 的上一篇 / 下一篇修复，v1.3.0 的备份与恢复、固定下载链接，v1.2.0 的划线记笔记与去书签，v1.1.0 的续读与读完标记。
+- **本版是应用内更新的测试目标**：先安装 **v1.6.0-reader 修正基线**，打开软件应自动弹出 `v1.6.1-reader` 更新弹窗；点「立即更新」→ 首次授权「安装未知应用」→ 下载进度/校验 → 「打开安装器」→ 系统界面点「更新」；覆盖安装后阅读记录、笔记、划线与设置会保留。
+- **更新源修正**（v1.6.1 与 v1.6.0 修正基线均包含）：`gh-proxy.com` / `gh-proxy.org` / GitHub raw 三个主源优先；`jsDelivr` 改用 `@latest` 且仅作兜底，不再使用可能陈旧的 `@main` 分支缓存，避免误判「当前已是最新版本」。v1.6.0 初版（SHA `f0aca181…`）为旧竞速逻辑，请使用 v1.6.0 修正基线（SHA `0e7dee57…`）。
+- **v1.6.0 基线已重新发布**：修复更新源优先顺序并覆盖了 `v1.6.0-reader` 的安装包；版本号仍为 `1.6.0`（versionCode 10001）。本版相对基线主要提升版本号（`1.6.1` / versionCode 10002）；界面、功能、权限、原生插件与基线一致。
+- **首次授权 / 稍后提醒 / 忽略 / 浏览器兜底**：首次应用内更新需允许「安装未知应用」，系统安装时还会再确认一次；下载或权限失败可改用「浏览器下载」；稍后提醒仅本次启动有效，忽略此版本永久跳过自动弹窗；设置里的「自动弹窗提醒」开关保留。
+- **安装包**：新增原生插件 `classes2.dex`（`com.miyi.htudy.UpdatePlugin`）、`REQUEST_INSTALL_PACKAGES` 权限与 `config.xml` 插件注册；`versionCode` 10000 → 10001（v1.6.0）→ **10002**（本版）、`versionName` 1.0 → 1.6.0 → **1.6.1**。原版资源、Cordova 运行时与原始 `classes.dex` 不变；62 部书、1902 篇正文不变。
+- **保留**：v1.5.0 的更新源 / 手动检查 / 自动弹窗开关 / 忽略此版本；v1.4.0 上一篇 / 下一篇修复；v1.3.0 备份与恢复、固定下载链接；v1.2.0 划线记笔记与去书签；v1.1.0 续读与读完标记。
 
-完整说明见 [docs/RELEASE-v1.6.0-reader.md](docs/RELEASE-v1.6.0-reader.md)。
+### 真机测试步骤（v1.6.0 → v1.6.1）
+
+1. 安装 **v1.6.0-reader 修正基线**（固定版本链接，不随 latest 改变）：
+   - GitHub 原链：<https://github.com/1suien/JieXueShuYuan/releases/download/v1.6.0-reader/JieXueShuYuan-1.6.0-reader.apk>
+   - 免 VPN 镜像：<https://gh-proxy.com/https://github.com/1suien/JieXueShuYuan/releases/download/v1.6.0-reader/JieXueShuYuan-1.6.0-reader.apk>
+   - 装好后在「阅读设置 → 更新推送」底部应显示「当前版本 v1.6.0-reader」。
+2. 彻底关闭 App 后重新打开（冷启动，保持联网与前台）→ 约 1~3 秒内应自动弹出「发现新版本 戒学书院 v1.6.1-reader」。
+3. 点「立即更新」→ 首次会显示「允许『安装未知应用』」引导；点「去系统设置」打开开关后返回（App 会自动继续）→ 出现下载进度（百分比、已下载/总大小、剩余时间、当前线路）→ 下载完成并校验通过 → 点「打开安装器」→ 在系统界面点「更新」。
+4. 装好后回到 App，确认版本变成 `v1.6.1-reader`，并确认原有阅读记录 / 笔记 / 划线 / 设置仍在；再次冷启动不应再弹 `v1.6.1` 的更新。
+5. 其他可测分支：手动「检查更新」；点「稍后提醒」后本次启动不再弹、下次冷启动再弹；点「忽略此版本」后自动弹窗不再出现（手动检查仍可看到）；「浏览器下载」应复制固定链接并打开系统浏览器；权限未开/下载失败时应能重试或改用浏览器下载。
+
+完整说明见 [docs/RELEASE-v1.6.1-reader.md](docs/RELEASE-v1.6.1-reader.md)；v1.6.0 基线说明见 [docs/RELEASE-v1.6.0-reader.md](docs/RELEASE-v1.6.0-reader.md)。
 
 ## 功能
 
@@ -208,8 +218,8 @@ node tests/v16.mjs     # 应用内更新：权限引导/下载进度/校验/取�
 
 - `e2e.mjs`、`edge.mjs`、`v11.mjs`（50 项）、`v12.mjs`（68 项）、`v13.mjs`（35 项）、`v14.mjs`（26 项）、`v15.mjs`（79 项）、`v16.mjs`（54 项）均 ALL PASSED，无页面错误；截图见 `tests/shots/`，README 使用的截图见 `docs/screenshots/`。
 - 1902 篇文章文本校验：缺失 0，文本差异 0。
-- APK（v1.6.0 构建）：`aapt2 dump badging` 包名/标签/权限/SDK 正确，versionName `1.6.0`、versionCode `10001`，含 `REQUEST_INSTALL_PACKAGES`；1993 个条目（含 `classes2.dex` 15,472 字节与 `UpdatePlugin` feature）；`zipalign -c -p -v 4` 通过；`apksigner verify` v1/v2/v3 通过；解包核对已无书签按钮/页签/API，包含选区、笔记、备份与更新推送/弹窗脚本；v14 用真实点击验证了上一篇 / 下一篇在同书、跨书和续读参数下的跳转；v16 用 mock 原生插件验证了应用内更新前端流程；原生插件本身**未在真机运行**（本环境无 Android 设备/模拟器）。
-- 固定链接与镜像（v1.5.1 历史校验）：`releases/latest/download/jiexue.apk`、`gh-proxy.com`、`gh-proxy.org` 下载到的文件大小与 SHA-256 与上表一致；`docs/updates.json` 的四个入口返回的 `version` / `size` / `sha256` 与上表一致。v1.6.0 发布后的固定链接 / 镜像 / feed 校验见下方「v1.6.X 发布后校验」。
+- APK（v1.6.1 构建，SHA `539745f0…`）：`aapt2 dump badging` 包名/标签/权限/SDK 正确，versionName `1.6.1`、versionCode `10002`，含 `REQUEST_INSTALL_PACKAGES`；1993 个条目（含 `classes2.dex` 15,472 字节与 `UpdatePlugin` feature）；`zipalign -c -p -v 4` 通过；`apksigner verify` v1/v2/v3 通过；解包核对已无书签按钮/页签/API，包含选区、笔记、备份与更新推送/弹窗脚本；v14 用真实点击验证了上一篇 / 下一篇在同书、跨书和续读参数下的跳转；v16 用 mock 原生插件验证了应用内更新前端流程；原生插件本身**未在真机运行**（本环境无 Android 设备/模拟器）。
+- 固定链接与镜像（v1.6.0 修正版已校验）：`releases/download/v1.6.0-reader/jiexue.apk`（经 `gh-proxy.com`）下载为 48,284,959 字节、SHA-256 `0e7dee57…`；`gh-proxy.com` / `gh-proxy.org` / GitHub raw 与 `jsDelivr @latest` 的 `docs/updates.json` 均返回 `1.6.0-reader`。发布时 `jsDelivr @main` 曾持续返回 `1.5.1-reader`（约 10 分钟后仍不稳定），因此 v1.6.0 修正版与 v1.6.1 改为「三主源优先、jsDelivr @latest 兜底」。
 - 真网更新流程（v1.5.1 历史）：把 App 版本临时视为 `1.5.0-reader` 时，自动检查约 1.9 秒、手动检查约 0.3 秒弹出 `v1.5.1-reader` 更新弹窗；以 `1.5.1-reader` 手动检查显示「当前已是最新版本（v1.5.1-reader）」。v1.6.0 起 App 侧改为主源优先、`jsDelivr @latest` 兜底，不再依赖 `@main` 分支缓存刷新（发布工作流仍会调用 jsDelivr purge）。
 
 ## 已知限制
