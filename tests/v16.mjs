@@ -177,10 +177,10 @@ try {
   }, null, { timeout: 6000 });
   await sleep(750);
   check('inapp: download sheet opens after permission granted', true);
-  check('inapp: download args', await page.evaluate(() => {
+  check('inapp: download args', await page.evaluate((n) => {
     const a = window.__jxMock.lastDownload;
-    return !!a && a.urls.length === 3 && a.size === 50000000 && a.sha256 === 'a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4' && a.version === NEXT;
-  }));
+    return !!a && a.urls.length === 3 && a.size === 50000000 && a.sha256 === 'a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4' && a.version === n;
+  }, NEXT));
   check('inapp: progress percent shown', (await page.locator('#jxDlPct').innerText()) === '53');
   check('inapp: progress bar width', await page.evaluate(() => { const b = document.getElementById('jxDlBar'); return b && b.style.width === '53%'; }));
   check('inapp: downloaded/total labels', (await page.locator('#jxDlBytes').innerText()).includes('25.3 MB') && (await page.locator('#jxDlTotal').innerText()) === '47.7 MB');

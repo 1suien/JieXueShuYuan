@@ -786,6 +786,8 @@
   /* ------------------------------------------------------------------ *
    * Update push + in-app update
    * Feed: docs/updates.json on main, read through no-VPN mirrors first.
+   * Primary (gh-proxy.com / gh-proxy.org / raw GitHub) wins; jsDelivr @latest is fallback only
+   * (tag-based, so a stale @main branch cache can never hide a release).
    * In-app download/install goes through the native UpdatePlugin.
    * ------------------------------------------------------------------ */
   JX.UPDATE_APP_ID = 'jxsy-reader';
@@ -795,7 +797,7 @@
   JX.UPDATE_FEEDS = [
     'https://gh-proxy.com/https://raw.githubusercontent.com/1suien/JieXueShuYuan/main/docs/updates.json',
     'https://gh-proxy.org/https://raw.githubusercontent.com/1suien/JieXueShuYuan/main/docs/updates.json',
-    'https://cdn.jsdelivr.net/gh/1suien/JieXueShuYuan@main/docs/updates.json',
+    'https://cdn.jsdelivr.net/gh/1suien/JieXueShuYuan@latest/docs/updates.json',
     'https://raw.githubusercontent.com/1suien/JieXueShuYuan/main/docs/updates.json'
   ];
   JX.UPDATE_LINKS = {
@@ -925,22 +927,43 @@
   }
   JX.fetchUpdateFeed = function (done) {
     var urls = JX.UPDATE_FEEDS;
+    var primary = [];
+    var fallback = '';
+    urls.forEach(function (url) {
+      if (/cdn\.jsdelivr\.net/.test(url)) fallback = url;
+      else primary.push(url);
+    });
     var settled = false;
-    var remaining = urls.length;
-    var timer = setTimeout(function () { finish(null); }, JX.UPDATE_TIMEOUT + 900);
+    var remaining = primary.length;
+    var primaryFailed = remaining === 0;
+    var fallbackFeed = null;
+    var fallbackDone = !fallback;
+    var timer = setTimeout(function () { finish(fallbackFeed); }, JX.UPDATE_TIMEOUT + 900);
     function finish(feed) {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       done(feed || null);
     }
-    urls.forEach(function (url) {
+    function maybeFallback() {
+      if (!primaryFailed) return;
+      if (fallbackFeed) finish(fallbackFeed);
+      else if (fallbackDone) finish(null);
+    }
+    primary.forEach(function (url) {
       fetchFeed(url, function (feed) {
         if (feed) { finish(feed); return; }
         remaining--;
-        if (remaining <= 0) finish(null);
+        if (remaining <= 0) { primaryFailed = true; maybeFallback(); }
       });
     });
+    if (fallback) {
+      fetchFeed(fallback, function (feed) {
+        fallbackFeed = feed;
+        fallbackDone = true;
+        maybeFallback();
+      });
+    }
   };
   function httpLink(v) {
     if (typeof v !== 'string') return '';

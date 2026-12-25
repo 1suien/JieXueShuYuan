@@ -7,6 +7,7 @@
 ## 本次更新
 
 - **启动即检查更新**：每次冷启动（新的 WebView 会话）自动检查一次 `docs/updates.json`；取消 6 小时节流，发现新版本立即弹窗；同一会话内翻页 / 返回不重复检查（用 `sessionStorage` 记一次）。若本机已有缓存的更新源，先按缓存立即判断并弹窗，同时后台刷新。
+- **更新源优先主源**：`gh-proxy.com` / `gh-proxy.org` / GitHub raw 三路并发、先到先得；`jsDelivr @latest` 只做兜底，`@latest` 按最新 tag 解析，避免 `@main` 分支缓存陈旧时把已发布的新版本误判成「没有更新」。
 - **应用内更新**：
   - 新增原生 Cordova 插件 `com.miyi.htudy.UpdatePlugin`（编译进 `classes2.dex`），负责下载与调起系统安装器。
   - 下载在 App 前台进行（`HttpURLConnection`），依次尝试 `gh-proxy.com` → `gh-proxy.org` → GitHub 原链；界面显示百分比、已下载 / 总大小、剩余时间、当前线路；支持取消、失败重试；完成后校验文件大小与 SHA-256。
@@ -19,7 +20,7 @@
   - `versionCode` 10000 → **10001**，`versionName` 1.0 → **1.6.0**
   - `res/xml/config.xml` 注册 `UpdatePlugin` feature
   - 原版资源、Cordova 运行时与原始 `classes.dex` 保持不变；62 部书、1902 篇正文不变。
-- **测试**：`tests/v15.mjs` 重写为 76 项（启动即弹、会话稍后、忽略、浏览器兜底、多源回退、320px 等）；新增 `tests/v16.mjs` 54 项（用 mock 原生插件验证权限引导、下载进度、校验、取消 / 重试、安装、缓存复用与 320px 布局）；其余测试全部通过。
+- **测试**：`tests/v15.mjs` 重写为 79 项（启动即弹、会话稍后、忽略、浏览器兜底、主源优先 / jsDelivr 兜底、320px 等）；新增 `tests/v16.mjs` 54 项（用 mock 原生插件验证权限引导、下载进度、校验、取消 / 重试、安装、缓存复用与 320px 布局）；其余测试全部通过。
 
 ## 如何安装与测试（v1.6.0 基线）
 
@@ -42,9 +43,13 @@
 - **更新源（JSON）**：
   - <https://gh-proxy.com/https://raw.githubusercontent.com/1suien/JieXueShuYuan/main/docs/updates.json>
   - <https://gh-proxy.org/https://raw.githubusercontent.com/1suien/JieXueShuYuan/main/docs/updates.json>
-  - <https://cdn.jsdelivr.net/gh/1suien/JieXueShuYuan@main/docs/updates.json>
+  - <https://cdn.jsdelivr.net/gh/1suien/JieXueShuYuan@latest/docs/updates.json>（仅作兜底）
   - <https://raw.githubusercontent.com/1suien/JieXueShuYuan/main/docs/updates.json>
 - 版本页：<https://github.com/1suien/JieXueShuYuan/releases/tag/v1.6.0-reader>
+- **固定 v1.6.0（做应用内更新测试的基线安装包，不随 latest 变化）**：
+  - 加速：<https://gh-proxy.com/https://github.com/1suien/JieXueShuYuan/releases/download/v1.6.0-reader/JieXueShuYuan-1.6.0-reader.apk>
+  - 备用：<https://gh-proxy.org/https://github.com/1suien/JieXueShuYuan/releases/download/v1.6.0-reader/JieXueShuYuan-1.6.0-reader.apk>
+  - 原链：<https://github.com/1suien/JieXueShuYuan/releases/download/v1.6.0-reader/JieXueShuYuan-1.6.0-reader.apk>
 - 带版本号 APK：<https://github.com/1suien/JieXueShuYuan/releases/download/v1.6.0-reader/JieXueShuYuan-1.6.0-reader.apk>
 
 `latest/download/jiexue.apk` 始终指向最新正式版；本次对应的版本化文件名为 `JieXueShuYuan-1.6.0-reader.apk`。`gh-proxy.com` / `gh-proxy.org` 是第三方公共加速代理，不在本仓库控制范围内；若某个入口失效，可换另一个或使用 GitHub 原链。
@@ -53,7 +58,7 @@
 
 - 下载 `jiexue.apk`（固定文件名，内容即 `JieXueShuYuan-1.6.0-reader.apk`）
 - 大小：**48,284,959 字节**（约 46.1 MiB）
-- SHA-256：`f0aca18199f7ba4c808216c4a0eee4520f602dac62fc745f6b7cb96ff257fe74`
+- SHA-256：`0e7dee571940716c5d5378f1da4304f459e0712cdebb25bffb7a418ab859bb93`
 - 包名 `com.miyi.htudy`；versionName **1.6.0**、versionCode **10001**（minSdk 14 / targetSdk 26 未改；v1.6.0 起版本号随发布递增）
 - 新增权限：`android.permission.REQUEST_INSTALL_PACKAGES`（仅用于调起系统安装器；其余权限沿用原版）
 - 安装前请确认：
@@ -77,7 +82,7 @@
   - `v12.mjs`：ALL PASSED（68 项）
   - `v13.mjs`：ALL PASSED（35 项）
   - `v14.mjs`：ALL PASSED（26 项）
-  - `v15.mjs`：ALL PASSED（76 项；启动即弹 / 会话稍后 / 忽略 / 浏览器兜底 / 多源回退 / 320px）
+  - `v15.mjs`：ALL PASSED（79 项；启动即弹 / 会话稍后 / 忽略 / 浏览器兜底 / 主源优先与 jsDelivr 兜底 / 320px）
   - `v16.mjs`：ALL PASSED（54 项；应用内更新：权限引导 / 下载进度 / 校验 / 取消 / 重试 / 安装 / 缓存复用 / 浏览器兜底 / 320px，原生插件用 mock）
 - APK（构建产物）：
   - 包名 `com.miyi.htudy`，versionCode `10001`，versionName `1.6.0`；权限含 `REQUEST_INSTALL_PACKAGES`；`res/xml/config.xml` 含 `UpdatePlugin` feature；`classes2.dex` 15,472 字节；条目 1993 个。
@@ -87,12 +92,12 @@
 
 | 文件 | 大小 | SHA-256 |
 | --- | --- | --- |
-| `jiexue.apk` = `JieXueShuYuan-1.6.0-reader.apk` | 48,284,959 字节 | `f0aca18199f7ba4c808216c4a0eee4520f602dac62fc745f6b7cb96ff257fe74` |
+| `jiexue.apk` = `JieXueShuYuan-1.6.0-reader.apk` | 48,284,959 字节 | `0e7dee571940716c5d5378f1da4304f459e0712cdebb25bffb7a418ab859bb93` |
 
 ## 已知限制
 
 - **本版是应用内更新基线版**：仅新增启动弹更新与应用内更新；v1.5.1 及更早版本没有应用内更新，升级到本版需手动下载覆盖。
 - **应用内更新**：下载只在 App 前台进行，切到后台或锁屏可能被系统暂停；首次需要允许「安装未知应用」，系统安装确认无法绕过；若系统安装器或厂商安全策略拦截，请改用「浏览器下载」手动安装；下载 / 校验失败页可重试或改用浏览器。原生插件与 Cordova 动态加载路径**未在真机验证**，若真机出现异常请反馈日志 / 截图。
 - **更新提醒不是后台推送**：只有打开 App 后（启动自动检查，每个冷启动会话一次）或在阅读设置里手动检查时才会发现新版本并弹窗；App 未运行期间不会提醒。
-- 更新源 `docs/updates.json` 通过 GitHub raw、jsDelivr、`gh-proxy.com`、`gh-proxy.org` 并行读取，任一入口可用即可；镜像可用性不在本仓库控制范围内；全部失败时自动检查静默、手动检查提示失败；GitHub raw / jsDelivr 可能存在分钟级缓存（发布工作流会刷新 jsDelivr）。
+- 更新源 `docs/updates.json` 优先读取 `gh-proxy.com` / `gh-proxy.org` / GitHub raw 三个主源，主源全部失败时用 `jsDelivr @latest` 兜底；镜像可用性不在本仓库控制范围内；全部失败时自动检查静默、手动检查提示失败；`@main` 分支缓存可能滞后，故不再使用（实际测试中 jsDelivr `@main` 发布后数分钟仍会返回旧版本，`@latest` 按 tag 解析正常）。
 - 其余限制同 v1.5.0：备份码未加密需自行保存；划线 / 笔记 / 进度只存于本机 WebView；搜索为轻量索引；固定链接依赖 GitHub Release `latest` 与第三方镜像；系统文本选择菜单不能加入自定义按钮。

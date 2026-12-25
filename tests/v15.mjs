@@ -68,13 +68,13 @@ try {
   await page.evaluate(() => { try { localStorage.clear(); sessionStorage.clear(); } catch (e) {} });
   await page.reload({ waitUntil: 'load' });
   await sleep(300);
-  check('update: API loaded', await page.evaluate(() => typeof JX.compareVersions === 'function' && JX.APP_VERSION === APP));
-  check('update: version compare', JSON.stringify(await page.evaluate(() => [
-    JX.compareVersions(NEXT, APP),
-    JX.compareVersions('v' + APP, APP),
-    JX.compareVersions('1.5.9-reader', APP),
+  check('update: API loaded', await page.evaluate((a) => typeof JX.compareVersions === 'function' && JX.APP_VERSION === a, APP));
+  check('update: version compare', JSON.stringify(await page.evaluate(([n, a]) => [
+    JX.compareVersions(n, a),
+    JX.compareVersions('v' + a, a),
+    JX.compareVersions('1.5.9-reader', a),
     JX.compareVersions('1.10.0-reader', '1.9.9-reader')
-  ])) === '[1,0,-1,1]');
+  ], [NEXT, APP])) === '[1,0,-1,1]');
   await sleep(900);
   check('update: auto check gated off outside app path', feedHits === 0, 'hits=' + feedHits);
 
@@ -216,7 +216,7 @@ try {
   check('launch: popup shown immediately on first launch', true);
   check('launch: feed requested', feedHits > h);
   check('launch: dialog title has new version', (await pb.locator('#jxUpdateTitle').innerText()).includes('v' + NEXT));
-  check('launch: cached feed saved', await pb.evaluate(() => { const st = JSON.parse(localStorage.getItem('update') || '{}'); return !!(st.feed && st.feed.version === NEXT); }));
+  check('launch: cached feed saved', await pb.evaluate((n) => { const st = JSON.parse(localStorage.getItem('update') || '{}'); return !!(st.feed && st.feed.version === n); }, NEXT));
 
   // 稍后提醒 = this launch only
   await pb.click('.jx-update-secondary [data-update-close]'); await sleep(250);
@@ -300,6 +300,32 @@ try {
   check('launch: feed fallback via jsDelivr', true);
   await pb8.click('.jx-update-secondary [data-update-close]'); await sleep(200);
   check('no page errors (launch flow)', errorsB.length === 0, errorsB.join(' | '));
+
+  // stale jsDelivr (same/old feed) must not beat a fresh primary source
+  const ctxS = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'zh-CN' });
+  await ctxS.addInitScript(() => { window.JX_UPDATE_TEST = true; });
+  let staleHits = 0, primaryHits = 0;
+  await ctxS.route(/updates\.json/, async (route) => {
+    const url = route.request().url();
+    if (/cdn\.jsdelivr\.net/.test(url)) {
+      staleHits++;
+      await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(feedSame) });
+      return;
+    }
+    primaryHits++;
+    await new Promise((r) => setTimeout(r, 220));
+    await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(feedHigh) });
+  });
+  const ps = await ctxS.newPage();
+  const errorsS = [];
+  ps.on('pageerror', (e) => errorsS.push(String(e)));
+  await ps.goto(BASE + 'index.html', { waitUntil: 'load' });
+  await ps.waitForSelector('#jxUpdateBackdrop.is-show', { timeout: 8000 });
+  await sleep(200);
+  check('launch: stale jsDelivr does not beat fresh primary', (await ps.locator('#jxUpdateTitle').innerText()).includes('v' + NEXT));
+  check('launch: primary and fallback both queried', staleHits > 0 && primaryHits >= 2, staleHits + '/' + primaryHits);
+  check('no page errors (stale fallback)', errorsS.length === 0, errorsS.join(' | '));
+  await ctxS.close();
 
   // ================= C. 320px layouts ===============================================
   const ctx320 = await browser.newContext({ viewport: { width: 320, height: 640 }, deviceScaleFactor: 2, locale: 'zh-CN' });
