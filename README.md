@@ -42,7 +42,7 @@
 ## 本版更新（v1.6.1-reader · 应用内更新测试版）
 
 - **本版是应用内更新的测试目标**：先安装 **v1.6.0-reader 修正基线**，打开软件应自动弹出 `v1.6.1-reader` 更新弹窗；点「立即更新」→ 首次授权「安装未知应用」→ 下载进度/校验 → 「打开安装器」→ 系统界面点「更新」；覆盖安装后阅读记录、笔记、划线与设置会保留。
-- **更新源修正**（v1.6.1 与 v1.6.0 修正基线均包含）：`gh-proxy.com` / `gh-proxy.org` / GitHub raw 三个主源优先；`jsDelivr` 改用 `@latest` 且仅作兜底，不再使用可能陈旧的 `@main` 分支缓存，避免误判「当前已是最新版本」。v1.6.0 初版（SHA `f0aca181…`）为旧竞速逻辑，请使用 v1.6.0 修正基线（SHA `0e7dee57…`）。
+- **更新源修正**（v1.6.1 与 v1.6.0 修正基线均包含）：`gh-proxy.com` / `gh-proxy.org` / GitHub raw 三个主源优先；`jsDelivr` 改用 `@latest` 且仅作最后兜底，不再参与主源抢答（其 `@main` 与 `@latest` 都可能被 CDN 缓存滞后）。v1.6.0 初版（SHA `f0aca181…`）为旧竞速逻辑，请使用 v1.6.0 修正基线（SHA `0e7dee57…`）。
 - **v1.6.0 基线已重新发布**：修复更新源优先顺序并覆盖了 `v1.6.0-reader` 的安装包；版本号仍为 `1.6.0`（versionCode 10001）。本版相对基线主要提升版本号（`1.6.1` / versionCode 10002）；界面、功能、权限、原生插件与基线一致。
 - **首次授权 / 稍后提醒 / 忽略 / 浏览器兜底**：首次应用内更新需允许「安装未知应用」，系统安装时还会再确认一次；下载或权限失败可改用「浏览器下载」；稍后提醒仅本次启动有效，忽略此版本永久跳过自动弹窗；设置里的「自动弹窗提醒」开关保留。
 - **安装包**：新增原生插件 `classes2.dex`（`com.miyi.htudy.UpdatePlugin`）、`REQUEST_INSTALL_PACKAGES` 权限与 `config.xml` 插件注册；`versionCode` 10000 → 10001（v1.6.0）→ **10002**（本版）、`versionName` 1.0 → 1.6.0 → **1.6.1**。原版资源、Cordova 运行时与原始 `classes.dex` 不变；62 部书、1902 篇正文不变。
@@ -219,8 +219,16 @@ node tests/v16.mjs     # 应用内更新：权限引导/下载进度/校验/取�
 - `e2e.mjs`、`edge.mjs`、`v11.mjs`（50 项）、`v12.mjs`（68 项）、`v13.mjs`（35 项）、`v14.mjs`（26 项）、`v15.mjs`（79 项）、`v16.mjs`（54 项）均 ALL PASSED，无页面错误；截图见 `tests/shots/`，README 使用的截图见 `docs/screenshots/`。
 - 1902 篇文章文本校验：缺失 0，文本差异 0。
 - APK（v1.6.1 构建，SHA `539745f0…`）：`aapt2 dump badging` 包名/标签/权限/SDK 正确，versionName `1.6.1`、versionCode `10002`，含 `REQUEST_INSTALL_PACKAGES`；1993 个条目（含 `classes2.dex` 15,472 字节与 `UpdatePlugin` feature）；`zipalign -c -p -v 4` 通过；`apksigner verify` v1/v2/v3 通过；解包核对已无书签按钮/页签/API，包含选区、笔记、备份与更新推送/弹窗脚本；v14 用真实点击验证了上一篇 / 下一篇在同书、跨书和续读参数下的跳转；v16 用 mock 原生插件验证了应用内更新前端流程；原生插件本身**未在真机运行**（本环境无 Android 设备/模拟器）。
-- 固定链接与镜像（v1.6.0 修正版已校验）：`releases/download/v1.6.0-reader/jiexue.apk`（经 `gh-proxy.com`）下载为 48,284,959 字节、SHA-256 `0e7dee57…`；`gh-proxy.com` / `gh-proxy.org` / GitHub raw 与 `jsDelivr @latest` 的 `docs/updates.json` 均返回 `1.6.0-reader`。发布时 `jsDelivr @main` 曾持续返回 `1.5.1-reader`（约 10 分钟后仍不稳定），因此 v1.6.0 修正版与 v1.6.1 改为「三主源优先、jsDelivr @latest 兜底」。
+- 固定链接与镜像（v1.6.0 修正版已校验）：`releases/download/v1.6.0-reader/jiexue.apk`（经 `gh-proxy.com`）下载为 48,284,959 字节、SHA-256 `0e7dee57…`；`gh-proxy.com` / `gh-proxy.org` / GitHub raw 的 `docs/updates.json` 均返回 `1.6.0-reader`。发布时 `jsDelivr @main` 曾持续返回 `1.5.1-reader`（约 10 分钟后仍不稳定），故 v1.6.0 修正版与 v1.6.1 改为「三主源优先、jsDelivr 仅兜底」。
 - 真网更新流程（v1.5.1 历史）：把 App 版本临时视为 `1.5.0-reader` 时，自动检查约 1.9 秒、手动检查约 0.3 秒弹出 `v1.5.1-reader` 更新弹窗；以 `1.5.1-reader` 手动检查显示「当前已是最新版本（v1.5.1-reader）」。v1.6.0 起 App 侧改为主源优先、`jsDelivr @latest` 兜底，不再依赖 `@main` 分支缓存刷新（发布工作流仍会调用 jsDelivr purge）。
+
+### v1.6.1 发布后校验（2026-12-25）
+
+- 发布工作流 `Create Release #10`（`v1.6.1-reader`，2026-12-25T13:14:10Z）completed / success；Release 资产为 `jiexue.apk` 与 `JieXueShuYuan-1.6.1-reader.apk`，均 48,284,959 字节。
+- 通过 `gh-proxy.com` 与 `gh-proxy.org` 下载 `releases/latest/download/jiexue.apk`：均为 48,284,959 字节、SHA-256 `539745f0…`，与 `docs/updates.json` 一致。
+- 三个主源（`gh-proxy.com` / `gh-proxy.org` / GitHub raw）的 `docs/updates.json` 均返回 `1.6.1-reader`（size 48,284,959、sha256 `539745f0…`）。
+- 发布后 `jsDelivr @main` 与 `@latest` 仍返回 `1.6.0-reader`（旧缓存 `f0aca181…`）；因此 jsDelivr 仅作最后兜底、不参与主源判断，App 正常使用三个主源。
+- v1.6.0 固定基线仍可用：`v1.6.0-reader` 资产 SHA-256 `0e7dee57…`；先装它，再测 v1.6.1 的应用内更新。
 
 ## 已知限制
 
@@ -232,7 +240,7 @@ node tests/v16.mjs     # 应用内更新：权限引导/下载进度/校验/取�
 - **建议 Android 7.0+ 或已更新系统 WebView**：界面使用 CSS 变量、Grid 等现代特性；Android 5/6 更新过 WebView 即可，Android 4.x 旧 WebView 会降级显示（内容仍可读）。
 - **固定下载链接**：`releases/latest/download/jiexue.apk` 依赖 GitHub Release 的 `latest` 机制；GitHub 原链在部分网络条件下可能无法直连，`gh-proxy.com` / `gh-proxy.org` 为第三方公共镜像，其可用性不在本仓库控制范围内，失效时可换另一个或使用带版本号的 Release 链接。
 - **应用内更新（v1.6.0+）**：只在 App 前台下载，切后台或锁屏可能被系统暂停；首次需要允许「安装未知应用」，系统安装确认无法绕过；若系统安装器 / 厂商安全策略拦截，请改用「浏览器下载」手动安装；下载或校验失败页可重试或改用浏览器。**原生插件 `UpdatePlugin`、Cordova 动态加载、PackageInstaller 调起安装器与覆盖安装未在真机验证**（本环境无 Android 设备/模拟器），v1.6.1 测试目标用于真机验证；若真机出现异常请反馈日志 / 截图。
-- **更新提醒**：没有后台推送或系统通知，只有打开 App 后（每个冷启动会话自动检查一次）或在阅读设置里手动检查时才会发现新版本并弹窗；App 未运行期间不会提醒。更新源 `docs/updates.json` 优先读取 `gh-proxy.com`、`gh-proxy.org`、GitHub raw，主源全部失败时用 `jsDelivr @latest` 兜底；镜像可用性不在本仓库控制范围内；全部失败时自动检查静默、手动检查提示失败；`gh-proxy` / raw 主源通常为实时内容，jsDelivr 的 `@latest` 按 tag 解析、仅作兜底（`@main` 分支缓存可能滞后，已弃用）。稍后提醒仅本次启动有效、忽略此版本永久跳过自动弹窗，均保存在本机；手动检查不受二者影响。更新检查只读取版本 JSON，不上传阅读数据。动态 Cordova InAppBrowser 打开系统浏览器的路径未在真机验证（失败会保留已复制链接）。
+- **更新提醒**：没有后台推送或系统通知，只有打开 App 后（每个冷启动会话自动检查一次）或在阅读设置里手动检查时才会发现新版本并弹窗；App 未运行期间不会提醒。更新源 `docs/updates.json` 优先读取 `gh-proxy.com`、`gh-proxy.org`、GitHub raw，主源全部失败时用 `jsDelivr @latest` 兜底；镜像可用性不在本仓库控制范围内；全部失败时自动检查静默、手动检查提示失败；`gh-proxy` / raw 主源通常为实时内容；jsDelivr 的 `@main` 与 `@latest` 都可能被 CDN 缓存滞后（v1.6.1 发布后实测仍返回旧版），因此仅作最后兜底、不参与主源判断，`@main` 已不再使用。稍后提醒仅本次启动有效、忽略此版本永久跳过自动弹窗，均保存在本机；手动检查不受二者影响。更新检查只读取版本 JSON，不上传阅读数据。动态 Cordova InAppBrowser 打开系统浏览器的路径未在真机验证（失败会保留已复制链接）。
 - 未连接真机，未做真机安装测试；页面、选区 / 划线、备份 / 恢复、更新推送弹窗与**应用内更新的前端流程**（更新源与原生插件均用 Playwright mock）在 Chromium 的 390×844、320×640、820×1000 下自动化验证；**原生 UpdatePlugin、系统安装器与覆盖安装的真机端到端流程未验证**。硬件返回键沿用 Cordova WebView 默认历史返回（与原版一致）。
 - 签名是本地调试密钥，适合侧载；若需长期分发/上架，建议用正式密钥重新签名（改 `JX_KEYSTORE` 即可）。换钥匙后需卸载旧版再装。
 - 包名保持 `com.miyi.htudy`；v1.0.0–v1.5.1 的 `versionName` 为 1.0 / `versionCode` 10000；v1.6.0 起 `versionName` 改为 `1.6.0`、`versionCode` 10001，后续版本随发布递增（v1.6.1 → 10002），安卓清单增加 `REQUEST_INSTALL_PACKAGES`。本项目同时用发布 tag 区分版本（`v1.0.0-reader` … `v1.6.0-reader`、`v1.6.1-reader`）。

@@ -9,7 +9,7 @@
 - **只提升版本号**：`JX.APP_VERSION` 1.6.0 → 1.6.1，`versionCode` 10001 → 10002，`versionName` 1.6.0 → 1.6.1；原生插件、权限、界面与功能沿用 v1.6.0 基线。
 - **更新源修正**（v1.6.1 与 v1.6.0 修正基线同步包含）：
   - 优先 `gh-proxy.com` / `gh-proxy.org` / GitHub raw 三个主源，谁先返回合法更新信息就用谁；
-  - `jsDelivr` 改用 `@latest` 且只在主源全部失败时兜底；不再使用可能长时间陈旧的 `@main` 分支缓存（发布时 `@main` 曾持续返回 `1.5.1-reader`，约 10 分钟后仍不稳定，会让「先到先得」的旧逻辑误判「没有更新」）。
+  - `jsDelivr` 改用 `@latest` 且只在主源全部失败时兜底；不再使用可能长时间陈旧的 `@main` 分支缓存（v1.6.0 发布时 `@main` 曾持续返回 `1.5.1-reader`；v1.6.1 发布后 `@main` 与 `@latest` 也都仍返回旧缓存 `1.6.0-reader`，会让「先到先得」的旧逻辑误判「没有更新」）。
 - **v1.6.0 基线已修正重发**：`v1.6.0-reader` 的 tag 与资产已用修复后代码重新构建并覆盖发布（新 SHA-256 `0e7dee57…`；初版 `f0aca181…` 含旧竞速逻辑，**请勿用于测试**）。
 - **数据保留**：v1.6.0 与 v1.6.1 使用同一调试签名，versionCode 递增，覆盖安装后阅读记录、笔记、划线、设置都会保留。升级前建议先在「设置 → 备份与恢复」保存备份码。
 
@@ -67,10 +67,17 @@
 
 ## 更新源说明（为什么改用 @latest 兜底）
 
-v1.6.0 发布后观察到 `cdn.jsdelivr.net/gh/1suien/JieXueShuYuan@main/docs/updates.json` 的多个边缘节点长时间仍返回 `1.5.1-reader`；`@latest` 按最新 release tag 解析，实测立即返回新版本。旧实现四路并行「先到先得」会让陈旧 jsDelivr 抢先返回并抑制真正的新版本，导致启动弹窗失效。v1.6.0 修正版与 v1.6.1 都改为：
+v1.6.0 发布后观察到 `cdn.jsdelivr.net/gh/1suien/JieXueShuYuan@main/docs/updates.json` 的多个边缘节点长时间仍返回 `1.5.1-reader`；v1.6.1 发布后实测 `@main` 与 `@latest` 也仍返回旧缓存（`1.6.0-reader`、旧 SHA `f0aca181…`）。说明 jsDelivr 各入口都可能缓存滞后，不能参与「先到先得」。旧实现四路并行会让陈旧 jsDelivr 抢先返回并抑制真正的新版本，导致启动弹窗失效。v1.6.0 修正版与 v1.6.1 都改为：
 
 1. 三主源（`gh-proxy.com`、`gh-proxy.org`、GitHub raw）谁先返回合法 feed 就用谁；
-2. 主源全部失败时才用 `jsDelivr @latest` 的缓存；若主源很慢而 jsDelivr 先回，也会在超时后采用兜底，但不会让兜底抢先否决主源。
+2. 只有三个主源全部失败（或超时）时才采用 `jsDelivr @latest` 的结果；即使兜底先返回，也不会抢先完成主源判断。
+
+### v1.6.1 发布后校验（2026-12-25）
+
+- 发布工作流 `Create Release #10`（`v1.6.1-reader`，2026-12-25T13:14:10Z）completed / success；Release 资产 `jiexue.apk`、`JieXueShuYuan-1.6.1-reader.apk` 均 48,284,959 字节。
+- 经 `gh-proxy.com`、`gh-proxy.org` 下载 `releases/latest/download/jiexue.apk`：48,284,959 字节、SHA-256 `539745f0…`，与 `docs/updates.json` 一致。
+- `gh-proxy.com` / `gh-proxy.org` / GitHub raw 主源均返回 `1.6.1-reader`（size 48,284,959、sha `539745f0…`）；`jsDelivr @main` / `@latest` 发布后仍为旧缓存 `1.6.0-reader`（`f0aca181…`），仅兜底、不影响主源。
+- v1.6.0 固定基线资产 SHA-256 `0e7dee57…` 仍可从 `releases/download/v1.6.0-reader/` 下载。
 
 ## 已验证 / 未验证
 
