@@ -189,6 +189,7 @@ node tests/v15.mjs     # 更新检查/自动弹窗/稍后提醒/忽略/多源回
 - 1902 篇文章文本校验：缺失 0，文本差异 0。
 - APK：`aapt2 dump badging` 包名/标签/权限/SDK 与原版一致；1992 个条目；`zipalign -c -p -v 4` 通过；`apksigner verify` v1/v2/v3 通过；解包核对已无书签按钮/页签/API，包含选区、笔记、备份与更新推送/弹窗脚本；v14 用真实点击验证了上一篇 / 下一篇在同书、跨书和续读参数下的跳转。
 - 固定链接与镜像（v1.5.1 发布后校验）：`releases/latest/download/jiexue.apk`、`gh-proxy.com`、`gh-proxy.org` 下载到的文件大小与 SHA-256 与上表一致；`docs/updates.json` 的四个入口返回的 `version` / `size` / `sha256` 与上表一致。
+- 真网更新流程（v1.5.1）：把 App 版本临时视为 `1.5.0-reader` 时，自动检查约 1.9 秒、手动检查约 0.3 秒弹出 `v1.5.1-reader` 更新弹窗；以 `1.5.1-reader` 手动检查显示「当前已是最新版本（v1.5.1-reader）」。后续发布由 `release.yml` 自动刷新 jsDelivr 缓存。
 
 ## 已知限制
 

@@ -65,7 +65,8 @@
   - `v15.mjs`：ALL PASSED（60 项；版本断言已改为 1.5.1-reader）
 - APK：`zipalign -c -p -v 4` 通过；`apksigner verify` v1/v2/v3 通过；条目 1992 个；构建脚本产物 SHA-256 与本表一致。
 - 发布后校验：`releases/latest/download/jiexue.apk` 与两个加速镜像下载到的文件大小、SHA-256 与本表一致；`docs/updates.json` 的四个入口返回的 `version=1.5.1-reader` 与本表一致。
-- 另外用真实生产更新源做过一次模拟验证：把当前 App 版本临时视为 `1.4.0-reader` 时，手动检查与自动检查都能在约 1–3 秒内经真实镜像拿到 feed 并弹出更新弹窗；把 v1.5.0 视为当前版本时，手动检查返回「当前已是最新版本（v1.5.0-reader）」。
+- 真实更新源验证（v1.5.1 feed）：把 App 版本临时视为 `1.5.0-reader` 时，自动检查约 1.9 秒、手动检查约 0.3 秒弹窗显示 `v1.5.1-reader`；以当前 `1.5.1-reader` 手动检查显示「当前已是最新版本（v1.5.1-reader）」。四个 feed 入口（gh-proxy.com / gh-proxy.org / jsDelivr / GitHub raw）均返回 `version=1.5.1-reader` 与上表 SHA-256。
+- 三路 APK 下载验证（发布后）：`gh-proxy.com` 约 12.1s、`gh-proxy.org` 约 6.0s、GitHub 直连约 6.7s，均为 48,276,616 字节，SHA-256 与上表一致。
 
 | 文件 | 大小 | SHA-256 |
 | --- | --- | --- |
