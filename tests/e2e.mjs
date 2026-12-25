@@ -76,8 +76,8 @@ check('article: title in topbar', (await page.locator('#topTitle').textContent()
 check('article: meta has book', (await page.locator('#readMeta').textContent()).includes('开始行动戒色文集'));
 check('article: meta has chars', /\d+ 字/.test(await page.locator('#readMeta').textContent()));
 check('article: title paragraph styled', await page.locator('#articleBody p.jx-article-title').count() === 1);
-check('article: prev href', (await page.getAttribute('#btnPrev', 'href')) === '039/001.html', await page.getAttribute('#btnPrev', 'href'));
-check('article: next href', (await page.getAttribute('#btnNext', 'href')) === '039/003.html', await page.getAttribute('#btnNext', 'href'));
+check('article: prev href', (await page.getAttribute('#btnPrev', 'href')) === '../039/001.html', await page.getAttribute('#btnPrev', 'href'));
+check('article: next href', (await page.getAttribute('#btnNext', 'href')) === '../039/003.html', await page.getAttribute('#btnNext', 'href'));
 check('article: toc href', (await page.getAttribute('#btnToc', 'href')) === '../../index.html#Gallery039');
 check('article: no horizontal overflow', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
 await shot('05-article-top');

@@ -54,7 +54,8 @@
   /* ---------------- prev / next / toc / back ---------------- */
   var nb = item ? JX.neighbors(item) : { prev: null, next: null };
   function relHref(target) {
-    var h = (target.slice(0, 3) === u.slice(0, 3) ? '' : '../') + target;
+    /* 当前页在 html/NNN/，目标形如 NNN/NNN.html：一律先回上级再进入目标书籍目录 */
+    var h = '../' + target;
     var p = JX.getProgress(target);
     if (p && Number(p.p) > 0.005 && !JX.isRead(target)) h += '?resume=1';
     return h;

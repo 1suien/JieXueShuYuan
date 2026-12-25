@@ -2,7 +2,7 @@
 
 > 在原版《戒学书院》APK 的基础上重做网页界面并补齐阅读功能；Android 端（Manifest、资源、Cordova 运行时、dex）保持原样，**只替换 `assets/www`**。完全离线，无广告、无统计、无网络请求。
 
-[下载安装](#下载安装) · [本版更新](#本版更新v130-reader) · [功能](#功能) · [截图](#截图) · [构建](#从源码构建) · [测试](#测试) · [已知限制](#已知限制) · [版权与许可](#版权与许可)
+[下载安装](#下载安装) · [本版更新](#本版更新v140-reader) · [功能](#功能) · [截图](#截图) · [构建](#从源码构建) · [测试](#测试) · [已知限制](#已知限制) · [版权与许可](#版权与许可)
 
 ## 下载安装
 
@@ -10,8 +10,8 @@
   - 国内加速（免 VPN）：<https://gh-proxy.com/https://github.com/1suien/JieXueShuYuan/releases/latest/download/jiexue.apk>
   - 备用加速：<https://gh-proxy.org/https://github.com/1suien/JieXueShuYuan/releases/latest/download/jiexue.apk>
   - GitHub 原链（网络可直连 GitHub 时使用）：<https://github.com/1suien/JieXueShuYuan/releases/latest/download/jiexue.apk>
-- 当前版本 **v1.3.0-reader**：[发布说明](docs/RELEASE-v1.3.0-reader.md) · [版本页](https://github.com/1suien/JieXueShuYuan/releases/tag/v1.3.0-reader) · [带版本号 APK](https://github.com/1suien/JieXueShuYuan/releases/download/v1.3.0-reader/JieXueShuYuan-1.3.0-reader.apk)
-- 历史版本：[v1.2.0-reader](docs/RELEASE-v1.2.0-reader.md) · [v1.1.0-reader](docs/RELEASE-v1.1.0-reader.md) · [v1.0.0-reader](docs/RELEASE-v1.0.0-reader.md)
+- 当前版本 **v1.4.0-reader**：[发布说明](docs/RELEASE-v1.4.0-reader.md) · [版本页](https://github.com/1suien/JieXueShuYuan/releases/tag/v1.4.0-reader) · [带版本号 APK](https://github.com/1suien/JieXueShuYuan/releases/download/v1.4.0-reader/JieXueShuYuan-1.4.0-reader.apk)
+- 历史版本：[v1.3.0-reader](docs/RELEASE-v1.3.0-reader.md) · [v1.2.0-reader](docs/RELEASE-v1.2.0-reader.md) · [v1.1.0-reader](docs/RELEASE-v1.1.0-reader.md) · [v1.0.0-reader](docs/RELEASE-v1.0.0-reader.md)
 
 > **关于固定链接**：`releases/latest/download/jiexue.apk` 中的 `latest` 永远指向最新一次正式发布，`jiexue.apk` 为固定文件名，收藏一次即可长期使用；每次发布都会同时上传 `jiexue.apk` 与带版本号的 `JieXueShuYuan-<版本>.apk`。`gh-proxy.com` / `gh-proxy.org` 是第三方公共加速代理，不在本仓库控制范围内；若某个入口失效，请换另一个或使用 GitHub 原链。
 >
@@ -19,9 +19,9 @@
 
 | 项 | 值 |
 | --- | --- |
-| 安装包 | `jiexue.apk`（固定文件名）= `JieXueShuYuan-1.3.0-reader.apk`（带版本号；仓库内为 `dist/戒学书院-1.0-阅读增强.apk`） |
+| 安装包 | `jiexue.apk`（固定文件名）= `JieXueShuYuan-1.4.0-reader.apk`（带版本号；仓库内为 `dist/戒学书院-1.0-阅读增强.apk`） |
 | 大小 | 48,272,520 字节（约 46.0 MiB；原版 43,873,387 字节，增约 4.4 MB） |
-| SHA-256 | `b27ab730662b25204e65f8768fb851bda68051c7f6d2db99f1b45f0e0c251538` |
+| SHA-256 | `d4b539c03af9736575b5e350733ce31555f247f866972d462ae79e1c146d3682` |
 | 包名 / 版本 | `com.miyi.htudy` / 1.0（versionCode 10000，未改） |
 | SDK | minSdk 14，targetSdk 26（未改） |
 | 签名 | 本地调试密钥（`CN=Android Debug`），v1 + v2 + v3 校验通过 |
@@ -29,20 +29,18 @@
 > **安装说明**
 >
 > - 之前装的是**原版**或**其他签名**的版本：必须先卸载旧版再安装（重打包签名与原版不同，Android 不会覆盖安装）；卸载会清除旧版应用数据。
-> - 之前装的是本仓库 **v1.0.0-reader / v1.1.0-reader / v1.2.0-reader**：签名相同、versionCode 相同，通常可以直接覆盖安装，**阅读记录 / 笔记 / 划线会保留**。若系统不允许覆盖，再卸载重装（会清空数据）。
+> - 之前装的是本仓库 **v1.0.0-reader / v1.1.0-reader / v1.2.0-reader / v1.3.0-reader**：签名相同、versionCode 相同，通常可以直接覆盖安装，**阅读记录 / 笔记 / 划线 / 设置会保留**。若系统不允许覆盖，再卸载重装（会清空数据）。
 > - **升级或卸载重装前，建议先在「设置 → 备份与恢复」里生成并保存一份备份码**（v1.3.0 新增）；恢复时可一键找回主题、进度、记录、笔记和划线。
 > - 书签功能已在 v1.2.0 移除：旧版保存的书签不再显示，但不影响阅读记录、笔记与进度。
 > - 调试签名适合侧载 / 自用；如需长期分发或上架，请用正式密钥重新签名（见[构建](#从源码构建)）。
 
-## 本版更新（v1.3.0-reader）
+## 本版更新（v1.4.0-reader）
 
-- **阅读设置新增「备份与恢复」**：任意页面右上角设置（阅读页为 `Aa`）→ 备份与恢复 → 备份。生成一段 `JX-BACKUP-1:` 开头的备份码，复制后可保存到微信收藏、备忘录、网盘或电脑；换机、重装或误清数据后，把备份码粘贴回来即可恢复。
-  - 备份覆盖：阅读设置（主题 / 字号 / 行距）、阅读进度与记录、笔记与划线（含引文和位置）、滚动记忆、最近搜索；**不含书籍正文，不联网、不上传**。
-  - 恢复会覆盖本机上述数据并自动刷新页面；需要二次确认；无效或损坏的备份码会被拒绝，不会改动本机数据。
-- **固定下载链接**：从本版起每个 Release 除带版本号安装包外，还会上传固定文件名 `jiexue.apk`；`releases/latest/download/jiexue.apk` 永远指向最新版。README 顶部提供免 VPN 的加速入口。
-- v1.2.0 的改进继续保留：正文划线 + 选区记笔记（划线 / 记笔记 / 取消工具条、点击高亮补写、纯划线「仅划线」、删除高亮同步移除），书签功能已移除，保留阅读记录与整本读完标记；v1.1.0 的记录续读、位置笔记、整本读完标记与首页「继续阅读」也继续保留。
+- **修复「上一篇 / 下一篇」跳转报错**：此前在同一本书内点上一篇 / 下一篇时，链接少了一层 `../`，会跳到 `html/004/004/002.html` 这类不存在的路径并弹出 `ERR_FILE_NOT_FOUND`（例如《戒为良药》卷首篇点「下一篇」）。现在同书、跨书以及带续读参数（`?resume=1`）的跳转都指向正确页面。之前点「继续阅读」或从书库打开文章不会触发，从文末翻页才会。
+- 新增 `tests/v14.mjs`（26 项）实际点击按钮验证：同书前后翻页、跨书边界、全书第一篇 / 最后一篇、带 `?resume=1` 跳转后的续读位置；同时修正 `e2e.mjs` 里按旧行为写的 href 断言。
+- v1.3.0 的**备份与恢复**和**固定下载链接**继续保留；v1.2.0 的正文划线 / 选区记笔记、去书签，v1.1.0 的记录续读、位置笔记、整本读完标记也都保留。
 
-完整说明见 [docs/RELEASE-v1.3.0-reader.md](docs/RELEASE-v1.3.0-reader.md)。
+完整说明见 [docs/RELEASE-v1.4.0-reader.md](docs/RELEASE-v1.4.0-reader.md)。
 
 ## 功能
 
@@ -128,7 +126,7 @@ tools/build_site.py             生成新站点到 work/base/assets/www
 tools/build_apk.py              重打包 + zipalign + 签名 + 校验 → dist/
 tools/site/                     新界面源码（index/search/bookmarks、CSS、JS、logo）
 tools/data/                     已生成的 books-data.js / search-index.js
-tests/                          无头 Chromium 回归测试（e2e / edge / v11 / v12 / v13）
+tests/                          无头 Chromium 回归测试（e2e / edge / v11 / v12 / v13 / v14）
 dist/戒学书院-1.0-阅读增强.apk  构建好的安装包（Release 资产来源）
 ```
 
@@ -168,16 +166,17 @@ node tests/edge.mjs    # 空搜索/无结果/热词/最近搜索/返回恢复/�
 node tests/v11.mjs     # 记录续读 42%/位置笔记/整本书读完标记/320px 笔记面板（50 项）
 node tests/v12.mjs     # 去书签/选区工具条/划线/引文笔记/重叠选区/持久化/回跳/删除（68 项）
 node tests/v13.mjs     # 备份入口/生成备份码/清空后恢复/无效备份码拒绝/二次确认/320px（35 项）
+node tests/v14.mjs     # 上一篇/下一篇真实点击、同书与跨书边界、带 ?resume=1 跳转（26 项）
 ```
 
 测试脚本使用 Playwright 无头 Chromium，默认自动寻找 `playwright` 或本机已安装的路径；可用 `JX_PLAYWRIGHT` 指定。若在精简容器中运行 Chromium，需要自行补 `LD_LIBRARY_PATH` / `FONTCONFIG_*`（见 `tests/_env.mjs`）。
 
 已通过的验证：
 
-- `e2e.mjs`、`edge.mjs`、`v11.mjs`（50 项）、`v12.mjs`（68 项）、`v13.mjs`（35 项）均 ALL PASSED，无页面错误；截图见 `tests/shots/`，README 使用的截图见 `docs/screenshots/`。
+- `e2e.mjs`、`edge.mjs`、`v11.mjs`（50 项）、`v12.mjs`（68 项）、`v13.mjs`（35 项）、`v14.mjs`（26 项）均 ALL PASSED，无页面错误；截图见 `tests/shots/`，README 使用的截图见 `docs/screenshots/`。
 - 1902 篇文章文本校验：缺失 0，文本差异 0。
-- APK：`aapt2 dump badging` 包名/标签/权限/SDK 与原版一致；1992 个条目；`zipalign -c -p -v 4` 通过；`apksigner verify` v1/v2/v3 通过；解包核对已无书签按钮/页签/API，包含选区、笔记与备份脚本。
-- 固定链接与镜像（v1.3.0 发布后校验）：`releases/latest/download/jiexue.apk`、`gh-proxy.com`、`gh-proxy.org` 下载到的文件大小与 SHA-256 与上表一致。
+- APK：`aapt2 dump badging` 包名/标签/权限/SDK 与原版一致；1992 个条目；`zipalign -c -p -v 4` 通过；`apksigner verify` v1/v2/v3 通过；解包核对已无书签按钮/页签/API，包含选区、笔记与备份脚本；v14 用真实点击验证了上一篇 / 下一篇在同书、跨书和续读参数下的跳转。
+- 固定链接与镜像（v1.4.0 发布后校验）：`releases/latest/download/jiexue.apk`、`gh-proxy.com`、`gh-proxy.org` 下载到的文件大小与 SHA-256 与上表一致。
 
 ## 已知限制
 
@@ -190,7 +189,7 @@ node tests/v13.mjs     # 备份入口/生成备份码/清空后恢复/无效备�
 - **固定下载链接**：`releases/latest/download/jiexue.apk` 依赖 GitHub Release 的 `latest` 机制；GitHub 原链在部分网络条件下可能无法直连，`gh-proxy.com` / `gh-proxy.org` 为第三方公共镜像，其可用性不在本仓库控制范围内，失效时可换另一个或使用带版本号的 Release 链接。
 - 未连接真机，未做真机安装测试；页面、选区/划线、备份/恢复均用 Chromium 在 390×844、320×640、820×1000 下自动化验证。硬件返回键沿用 Cordova WebView 默认历史返回（与原版一致）。
 - 签名是本地调试密钥，适合侧载；若需长期分发/上架，建议用正式密钥重新签名（改 `JX_KEYSTORE` 即可）。换钥匙后需卸载旧版再装。
-- 包名、版本号、安卓清单与权限均未改；`versionName` 仍为 1.0。本项目用发布 tag 区分版本（如 `v1.0.0-reader`、`v1.1.0-reader`、`v1.2.0-reader`、`v1.3.0-reader`）。
+- 包名、版本号、安卓清单与权限均未改；`versionName` 仍为 1.0。本项目用发布 tag 区分版本（如 `v1.0.0-reader`、`v1.1.0-reader`、`v1.2.0-reader`、`v1.3.0-reader`、`v1.4.0-reader`）。
 
 ## 版权与许可
 
