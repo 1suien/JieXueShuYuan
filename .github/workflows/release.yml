@@ -36,6 +36,26 @@ jobs:
           TITLE="戒学书院 1.0 阅读增强版（${TAG}）"
           if [ ! -f "$APK" ]; then echo "::error::缺少 $APK"; exit 1; fi
           if [ ! -f "$NOTES" ]; then echo "::error::缺少发布说明 $NOTES"; exit 1; fi
+          FEED="docs/updates.json"
+          if [ ! -f "$FEED" ]; then echo "::error::缺少更新源 $FEED"; exit 1; fi
+          python3 - "$TAG" "$APK" "$FEED" <<'PY'
+          import hashlib, json, sys
+          tag, apk, feed_path = sys.argv[1], sys.argv[2], sys.argv[3]
+          with open(feed_path, encoding='utf-8') as fh:
+              feed = json.load(fh)
+          with open(apk, 'rb') as fh:
+              data = fh.read()
+          sha = hashlib.sha256(data).hexdigest()
+          errs = []
+          if feed.get('app') != 'jxsy-reader': errs.append('app 字段不是 jxsy-reader')
+          if feed.get('version') != tag[1:]: errs.append('version=%r 应为 %r' % (feed.get('version'), tag[1:]))
+          if feed.get('tag') != tag: errs.append('tag=%r 应为 %r' % (feed.get('tag'), tag))
+          if int(feed.get('size') or 0) != len(data): errs.append('size=%r 应为 %d' % (feed.get('size'), len(data)))
+          if str(feed.get('sha256') or '').lower() != sha: errs.append('sha256 与 APK 不一致')
+          if errs:
+              print('::error::docs/updates.json 校验失败: ' + '; '.join(errs)); sys.exit(1)
+          print('updates.json 校验通过: %s %d bytes %s' % (feed.get('version'), len(data), sha))
+          PY
           cp "$APK" "$ASSET"
           cp "$APK" "$STABLE"
           echo "assets: $ASSET, $STABLE"

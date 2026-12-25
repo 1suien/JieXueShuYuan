@@ -1,11 +1,12 @@
 /* 戒学书院 · 阅读增强 core.js
    Shared helpers: settings/themes, data access, progress/history, notes,
-   search-history, scroll memory, settings/backup sheets, toast. ES5 syntax on purpose. */
+   search-history, scroll memory, settings/backup sheets, update push, toast. ES5 syntax on purpose. */
 (function (window, document) {
   'use strict';
 
   var JX = window.JX = window.JX || {};
   var PREFIX = 'jx:';
+  JX.APP_VERSION = '1.5.0-reader';
 
   /* ------------------------------------------------------------------ *
    * Small helpers
@@ -65,7 +66,8 @@
     check: '<path d="M5 12.5l4.2 4.2L19 6.8"/>',
     note: '<path d="M6.5 3.5h8L18 7v13.5H6.5z"/><path d="M14.5 3.5V7H18"/><path d="M9 11h6M9 14.5h4"/>',
     edit: '<path d="M4 20l4.5-1 10-10a2.12 2.12 0 0 0-3-3l-10 10L4 20z"/><path d="M13.5 6.5l4 4"/>',
-    backup: '<path d="M4 7.2h16v12.3H4z"/><path d="M3 4.2h18v3H3z"/><path d="M9.5 11.6h5"/>'
+    backup: '<path d="M4 7.2h16v12.3H4z"/><path d="M3 4.2h18v3H3z"/><path d="M9.5 11.6h5"/>',
+    update: '<path d="M12 4v10"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M5 19.5h14"/>'
   };
   JX.icon = function (name, cls) {
     return '<svg class="' + (cls || '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICON_PATHS[name] || '') + '</svg>';
@@ -118,7 +120,7 @@
     { label: '标准', value: 1.9 },
     { label: '宽松', value: 2.15 }
   ];
-  JX.defaultSettings = { theme: 'day', fontSize: 19, lineHeight: 1.9 };
+  JX.defaultSettings = { theme: 'day', fontSize: 19, lineHeight: 1.9, autoUpdate: true };
 
   JX.getSettings = function () {
     var s = read('settings', {});
@@ -127,6 +129,7 @@
       if (s.theme && THEME_COLORS[s.theme]) out.theme = s.theme;
       if (typeof s.fontSize === 'number' && isFinite(s.fontSize)) out.fontSize = clamp(Math.round(s.fontSize), JX.FONT_MIN, JX.FONT_MAX);
       if (typeof s.lineHeight === 'number' && isFinite(s.lineHeight)) out.lineHeight = s.lineHeight;
+      if (typeof s.autoUpdate === 'boolean') out.autoUpdate = s.autoUpdate;
     }
     return out;
   };
@@ -448,10 +451,19 @@
           '<div class="jx-seg">' + lhs + '</div>' +
         '</div>' +
         '<div class="jx-set-row">' +
+          '<div><div class="jx-set-label">更新推送</div><div class="jx-set-sub">当前版本 v<span data-app-version></span> · 免 VPN 检查更新</div></div>' +
+          '<button type="button" class="jx-btn jx-btn--ghost jx-btn--sm" data-update-check>' + JX.icon('update') + '<span data-update-label>检查更新</span></button>' +
+        '</div>' +
+        '<div class="jx-set-row">' +
+          '<div><div class="jx-set-label">自动弹窗提醒</div><div class="jx-set-sub">有新版时自动提醒，不自动下载或安装</div></div>' +
+          '<button type="button" class="jx-switch" role="switch" aria-checked="true" aria-label="自动提醒更新" data-update-auto><i></i></button>' +
+        '</div>' +
+        '<div class="jx-update-status" id="jxUpdateStatus" role="status" hidden></div>' +
+        '<div class="jx-set-row">' +
           '<div><div class="jx-set-label">备份与恢复</div><div class="jx-set-sub">导出设置、进度与笔记；换机或重装后恢复</div></div>' +
           '<button type="button" class="jx-btn jx-btn--ghost jx-btn--sm" data-open-backup>' + JX.icon('backup') + '<span>备份</span></button>' +
         '</div>' +
-        '<p class="jx-sheet-note">设置会自动保存，并对所有文章生效。夜间主题会同时调整首页、书库与搜索页的配色。</p>' +
+        '<p class="jx-sheet-note">设置会自动保存，并对所有文章生效。夜间主题会同时调整首页、书库与搜索页的配色。更新检查只读取版本信息（经免 VPN 镜像，不上传阅读数据）；关闭「自动弹窗提醒」后仍可手动检查。</p>' +
       '</div>' +
     '</div>';
   };
@@ -499,6 +511,12 @@
       var dir = parseInt(el.getAttribute('data-size-step'), 10);
       el.disabled = (dir < 0 && s.fontSize <= JX.FONT_MIN) || (dir > 0 && s.fontSize >= JX.FONT_MAX);
     });
+    JX.qsa('[data-update-auto]').forEach(function (el) {
+      var on = s.autoUpdate !== false;
+      toggleClass(el, 'is-on', on);
+      el.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+    JX.qsa('[data-app-version]').forEach(function (el) { el.textContent = JX.APP_VERSION; });
   };
 
   /* ------------------------------------------------------------------ *
@@ -568,7 +586,8 @@
     var settings = {
       theme: rawSettings.theme && THEME_COLORS[rawSettings.theme] ? rawSettings.theme : JX.defaultSettings.theme,
       fontSize: clamp(Math.round(Number(rawSettings.fontSize) || JX.defaultSettings.fontSize), JX.FONT_MIN, JX.FONT_MAX),
-      lineHeight: lh
+      lineHeight: lh,
+      autoUpdate: typeof rawSettings.autoUpdate === 'boolean' ? rawSettings.autoUpdate : JX.defaultSettings.autoUpdate
     };
     var progress = {};
     if (d.progress && typeof d.progress === 'object') {
@@ -765,6 +784,382 @@
   };
 
   /* ------------------------------------------------------------------ *
+   * Update push (version feed, settings row, update dialog)
+   * Feed: docs/updates.json on main, read through no-VPN mirrors first.
+   * ------------------------------------------------------------------ */
+  JX.UPDATE_APP_ID = 'jxsy-reader';
+  JX.UPDATE_INTERVAL = 6 * 60 * 60 * 1000;
+  JX.UPDATE_SNOOZE = 24 * 60 * 60 * 1000;
+  JX.UPDATE_TIMEOUT = 5200;
+  JX.UPDATE_FEEDS = [
+    'https://gh-proxy.com/https://raw.githubusercontent.com/1suien/JieXueShuYuan/main/docs/updates.json',
+    'https://gh-proxy.org/https://raw.githubusercontent.com/1suien/JieXueShuYuan/main/docs/updates.json',
+    'https://cdn.jsdelivr.net/gh/1suien/JieXueShuYuan@main/docs/updates.json',
+    'https://raw.githubusercontent.com/1suien/JieXueShuYuan/main/docs/updates.json'
+  ];
+  JX.UPDATE_LINKS = {
+    primary: 'https://gh-proxy.com/https://github.com/1suien/JieXueShuYuan/releases/latest/download/jiexue.apk',
+    mirror: 'https://gh-proxy.org/https://github.com/1suien/JieXueShuYuan/releases/latest/download/jiexue.apk',
+    github: 'https://github.com/1suien/JieXueShuYuan/releases/latest/download/jiexue.apk',
+    page: 'https://github.com/1suien/JieXueShuYuan/releases/latest'
+  };
+  JX._updateBusy = false;
+  JX._currentUpdate = null;
+
+  function versionParts(v) {
+    var m = String(v == null ? '' : v).replace(/^v/i, '').match(/\d+(?:\.\d+)*/);
+    if (!m) return null;
+    var parts = m[0].split('.');
+    for (var i = 0; i < parts.length; i++) parts[i] = parseInt(parts[i], 10) || 0;
+    while (parts.length < 3) parts.push(0);
+    return parts;
+  }
+  JX.compareVersions = function (a, b) {
+    var pa = versionParts(a), pb = versionParts(b);
+    if (!pa || !pb) return 0;
+    var n = Math.max(pa.length, pb.length);
+    for (var i = 0; i < n; i++) {
+      var x = pa[i] || 0, y = pb[i] || 0;
+      if (x > y) return 1;
+      if (x < y) return -1;
+    }
+    return 0;
+  };
+
+  function updateState() {
+    var s = read('update', {});
+    return (s && typeof s === 'object' && Object.prototype.toString.call(s) !== '[object Array]') ? s : {};
+  }
+  function saveUpdateState(st) { write('update', st || {}); }
+  function validFeed(f) {
+    if (!f || typeof f !== 'object') return false;
+    if (f.app && f.app !== JX.UPDATE_APP_ID) return false;
+    if (!versionParts(f.version)) return false;
+    return true;
+  }
+  function fetchFeed(url, done) {
+    var xhr;
+    try { xhr = new XMLHttpRequest(); } catch (e) { done(new Error('xhr')); return; }
+    var finished = false;
+    var timer = setTimeout(function () {
+      if (finished) return;
+      finished = true;
+      try { xhr.abort(); } catch (e) {}
+      done(new Error('timeout'));
+    }, JX.UPDATE_TIMEOUT);
+    function finish(err, feed) {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      if (err) done(err); else done(null, feed);
+    }
+    try {
+      xhr.open('GET', url, true);
+      xhr.onreadystatechange = function () {
+        if (xhr.readyState !== 4 || finished) return;
+        if (xhr.status >= 200 && xhr.status < 300) {
+          var f = null;
+          try { f = JSON.parse(xhr.responseText); } catch (e) { finish(new Error('json')); return; }
+          if (!validFeed(f)) { finish(new Error('feed')); return; }
+          finish(null, f);
+        } else {
+          finish(new Error('http ' + xhr.status));
+        }
+      };
+      xhr.onerror = function () { finish(new Error('network')); };
+      xhr.ontimeout = function () { finish(new Error('timeout')); };
+      xhr.timeout = JX.UPDATE_TIMEOUT;
+      xhr.send();
+    } catch (e2) { finish(e2); }
+  }
+  JX.fetchUpdateFeed = function (done) {
+    var urls = JX.UPDATE_FEEDS.slice();
+    var pending = urls.length;
+    var settled = false;
+    var totalTimer = setTimeout(function () {
+      if (settled) return;
+      settled = true;
+      done(new Error('timeout'));
+    }, JX.UPDATE_TIMEOUT + 500);
+    function finish(err, feed) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(totalTimer);
+      if (err) done(err); else done(null, feed);
+    }
+    urls.forEach(function (base) {
+      var url = base + (base.indexOf('?') < 0 ? '?' : '&') + '_=' + Date.now();
+      fetchFeed(url, function (err, feed) {
+        if (settled) return;
+        if (!err && feed) { finish(null, feed); return; }
+        pending--;
+        if (pending <= 0) finish(new Error('all'));
+      });
+    });
+  };
+
+  function httpLink(u) { return (typeof u === 'string' && /^https:\/\//i.test(u)) ? u : ''; }
+  function normNotes(v) {
+    var arr = [];
+    function pushLine(raw) {
+      var s = String(raw == null ? '' : raw).replace(/^\s+|\s+$/g, '');
+      if (!s || arr.length >= 8) return;
+      arr.push(s.length > 300 ? s.slice(0, 300) + '…' : s);
+    }
+    if (Object.prototype.toString.call(v) === '[object Array]') {
+      for (var i = 0; i < v.length && arr.length < 8; i++) pushLine(v[i]);
+    } else if (typeof v === 'string') {
+      var lines = v.split(/\r?\n/);
+      for (var j = 0; j < lines.length && arr.length < 8; j++) pushLine(lines[j]);
+    }
+    return arr;
+  }
+  function fmtSize(n) {
+    n = Number(n) || 0;
+    if (n >= 1048576) return (n / 1048576).toFixed(1) + ' MB';
+    if (n >= 1024) return Math.round(n / 1024) + ' KB';
+    return n + ' B';
+  }
+  function updInfo(feed) {
+    var version = String(feed.version || '').replace(/^v/i, '');
+    if (!versionParts(version)) return null;
+    var links = (feed.links && typeof feed.links === 'object') ? feed.links : {};
+    return {
+      version: version,
+      notes: normNotes(feed.notes),
+      size: Number(feed.size) || 0,
+      date: (typeof feed.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(feed.date)) ? feed.date : '',
+      links: {
+        primary: httpLink(links.primary) || JX.UPDATE_LINKS.primary,
+        mirror: httpLink(links.mirror) || JX.UPDATE_LINKS.mirror,
+        github: httpLink(links.github) || JX.UPDATE_LINKS.github,
+        page: httpLink(links.page) || JX.UPDATE_LINKS.page
+      }
+    };
+  }
+  function setUpdateStatus(msg, isErr) {
+    var el = document.getElementById('jxUpdateStatus');
+    if (!el) return;
+    el.textContent = msg || '';
+    el.hidden = !msg;
+    toggleClass(el, 'is-error', !!isErr);
+  }
+  function setUpdateBusy(busy) {
+    JX.qsa('[data-update-check]').forEach(function (el) {
+      el.disabled = !!busy;
+      toggleClass(el, 'is-busy', !!busy);
+      var lbl = el.querySelector('[data-update-label]');
+      if (lbl) lbl.textContent = busy ? '检查中…' : '检查更新';
+    });
+  }
+  function updateDialogHTML(info) {
+    var notes = '';
+    (info.notes || []).forEach(function (n) { notes += '<li class="jx-update-note">' + JX.esc(n) + '</li>'; });
+    if (!notes) notes = '<li class="jx-update-note">更新说明暂缺，请到版本页查看详情。</li>';
+    var meta = [];
+    if (info.date) meta.push(JX.esc(info.date));
+    if (info.size) meta.push('约 ' + JX.esc(fmtSize(info.size)));
+    return '<div class="jx-update" role="dialog" aria-modal="true" aria-labelledby="jxUpdateTitle">' +
+      '<button type="button" class="jx-update-x" data-update-close aria-label="稍后提醒">' + JX.icon('close') + '</button>' +
+      '<div class="jx-update-icon">' + JX.icon('update') + '</div>' +
+      '<div class="jx-update-kicker">发现新版本</div>' +
+      '<h2 class="jx-update-title" id="jxUpdateTitle">戒学书院 v' + JX.esc(info.version) + '</h2>' +
+      (meta.length ? '<div class="jx-update-meta">' + meta.join(' · ') + '</div>' : '') +
+      '<div class="jx-update-section">更新内容</div>' +
+      '<ul class="jx-update-notes">' + notes + '</ul>' +
+      '<div class="jx-update-linkbox">' +
+        '<div class="jx-update-link-label">免 VPN 下载地址</div>' +
+        '<div class="jx-update-link" id="jxUpdateLink">' + JX.esc(info.links.primary) + '</div>' +
+      '</div>' +
+      '<p class="jx-update-tip">点「去更新」会复制下载链接并尝试打开浏览器；下载完成后直接安装即可。阅读记录、笔记与设置都会保留，不会自动下载或安装。</p>' +
+      '<button type="button" class="jx-btn jx-update-go" id="jxUpdateGo">' + JX.icon('update') + '<span>去更新</span></button>' +
+      '<div class="jx-update-secondary">' +
+        '<button type="button" class="jx-btn jx-btn--ghost jx-btn--sm" data-update-close>稍后提醒</button>' +
+        '<button type="button" class="jx-btn jx-btn--ghost jx-btn--sm" data-update-ignore>忽略此版本</button>' +
+      '</div>' +
+    '</div>';
+  }
+  JX.showUpdateDialog = function (info) {
+    if (!info) return;
+    JX._currentUpdate = info;
+    JX.closeSheet();
+    JX.closeBackup();
+    var b = document.getElementById('jxUpdateBackdrop');
+    if (!b) {
+      b = document.createElement('div');
+      b.id = 'jxUpdateBackdrop';
+      b.className = 'jx-update-backdrop';
+      b.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(b);
+    }
+    b.innerHTML = updateDialogHTML(info);
+    b.className = 'jx-update-backdrop is-show';
+    b.setAttribute('aria-hidden', 'false');
+    document.documentElement.style.overflow = 'hidden';
+    var st = updateState();
+    st.lastSeen = info.version;
+    saveUpdateState(st);
+  };
+  JX.closeUpdateDialog = function (snooze) {
+    var b = document.getElementById('jxUpdateBackdrop');
+    if (!b || !hasClass(b, 'is-show')) return;
+    var info = JX._currentUpdate;
+    if (snooze !== false && info) {
+      var st = updateState();
+      st.snoozeVersion = info.version;
+      st.snoozeUntil = Date.now() + JX.UPDATE_SNOOZE;
+      saveUpdateState(st);
+      setUpdateStatus('已稍后提醒（24 小时内不再自动弹出）', false);
+    }
+    b.className = 'jx-update-backdrop';
+    b.setAttribute('aria-hidden', 'true');
+    if (!document.querySelector('.jx-sheet-backdrop.is-show')) document.documentElement.style.overflow = '';
+  };
+  JX.ignoreUpdate = function () {
+    var info = JX._currentUpdate;
+    if (info) {
+      var st = updateState();
+      st.dismissed = info.version;
+      delete st.snoozeVersion;
+      delete st.snoozeUntil;
+      saveUpdateState(st);
+      setUpdateStatus('已忽略 v' + info.version + '，不再自动提醒', false);
+    }
+    JX.closeUpdateDialog(false);
+    JX.toast('已忽略此版本，不再自动提醒', { duration: 2600 });
+  };
+  JX.copyText = function (text) {
+    text = String(text == null ? '' : text);
+    if (!text) return false;
+    var ok = false;
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', 'readonly');
+      ta.style.position = 'fixed';
+      ta.style.top = '-1000px';
+      ta.style.left = '-1000px';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try { ta.setSelectionRange(0, text.length); } catch (e) {}
+      try { ok = !!document.execCommand('copy'); } catch (e2) {}
+      document.body.removeChild(ta);
+      if (ok) { try { window.getSelection().removeAllRanges(); } catch (e3) {} }
+    } catch (e4) {}
+    if (!ok && navigator.clipboard && navigator.clipboard.writeText) {
+      try { navigator.clipboard.writeText(text); ok = true; } catch (e5) {}
+    }
+    return ok;
+  };
+  function cordovaScriptSrc() {
+    var dir = (window.location && window.location.pathname ? window.location.pathname : '').replace(/[^\/]*$/, '');
+    if (/\/html\/[^\/]+\/$/.test(dir)) return '../../cordova.js';
+    if (/\/html\/$/.test(dir)) return '../cordova.js';
+    return 'cordova.js';
+  }
+  JX.loadCordova = function (done) {
+    done = done || function () {};
+    var called = false;
+    function finish(ok) { if (called) return; called = true; done(!!ok); }
+    function has() { return !!(window.cordova && window.cordova.InAppBrowser && typeof window.cordova.InAppBrowser.open === 'function'); }
+    if (has()) { finish(true); return; }
+    var sc = document.getElementById('jxCordovaScript');
+    if (!sc) {
+      var src = cordovaScriptSrc();
+      if (!src) { finish(false); return; }
+      sc = document.createElement('script');
+      sc.id = 'jxCordovaScript';
+      sc.src = src;
+      sc.onerror = function () { finish(false); };
+      (document.head || document.body || document.documentElement).appendChild(sc);
+    }
+    var tries = 0;
+    var timer = setInterval(function () {
+      tries++;
+      if (has()) { clearInterval(timer); finish(true); return; }
+      if (tries >= 40) { clearInterval(timer); finish(false); }
+    }, 60);
+  };
+  JX.openExternal = function (url) {
+    if (typeof JX._openExternalHook === 'function') { JX._openExternalHook(url); return; }
+    var isApp = /\/android_asset\//.test(window.location.pathname || '');
+    if (!isApp) {
+      try { window.open(url, '_blank'); } catch (e) {}
+      return;
+    }
+    if (window.cordova && window.cordova.InAppBrowser && typeof window.cordova.InAppBrowser.open === 'function') {
+      try { window.cordova.InAppBrowser.open(url, '_system'); return; } catch (e2) {}
+    }
+    JX.loadCordova(function (ok) {
+      if (ok) {
+        try { window.cordova.InAppBrowser.open(url, '_system'); return; } catch (e3) {}
+      }
+      JX.toast('下载链接已复制，请到系统浏览器粘贴下载', { duration: 3600 });
+    });
+  };
+  JX.openUpdateDownload = function () {
+    var info = JX._currentUpdate;
+    var url = info && info.links ? info.links.primary : '';
+    if (!url) { JX.toast('更新链接缺失，请到项目主页查看', { duration: 2600 }); return; }
+    var copied = JX.copyText(url);
+    JX.toast(copied ? '下载链接已复制，正在尝试打开浏览器…' : '正在尝试打开浏览器；如未打开，请手动访问项目主页', { duration: 3000 });
+    JX.openExternal(url);
+  };
+  JX.checkForUpdate = function (opts) {
+    opts = opts || {};
+    var manual = !!opts.manual;
+    if (JX._updateBusy) {
+      if (manual) JX.toast('正在检查更新，请稍候…', { duration: 1800 });
+      return;
+    }
+    JX._updateBusy = true;
+    var pre = updateState();
+    pre.lastCheck = Date.now();
+    saveUpdateState(pre);
+    if (manual) { setUpdateBusy(true); setUpdateStatus('正在检查更新…', false); }
+    JX.fetchUpdateFeed(function (err, feed) {
+      JX._updateBusy = false;
+      if (manual) setUpdateBusy(false);
+      if (err || !feed) {
+        if (manual) {
+          setUpdateStatus('检查失败，请检查网络后重试', true);
+          JX.toast('检查更新失败，请检查网络后重试', { duration: 2800 });
+        }
+        return;
+      }
+      var st = updateState();
+      var info = null;
+      if (JX.compareVersions(feed.version, JX.APP_VERSION) > 0) info = updInfo(feed);
+      st.lastCheck = Date.now();
+      if (info && !manual) {
+        if (st.dismissed === info.version) info = null;
+        else if (st.snoozeVersion === info.version && Number(st.snoozeUntil) > Date.now()) info = null;
+      }
+      saveUpdateState(st);
+      if (info) {
+        setUpdateStatus('发现新版本 v' + info.version, false);
+        if (manual) JX.toast('发现新版本 v' + info.version, { duration: 1800 });
+        JX.showUpdateDialog(info);
+      } else if (manual) {
+        var msg = '当前已是最新版本（v' + JX.APP_VERSION + '）';
+        setUpdateStatus(msg, false);
+        JX.toast(msg, { duration: 2200 });
+      }
+    });
+  };
+  JX.maybeAutoCheckUpdate = function () {
+    if (!JX.getSettings().autoUpdate) return;
+    var testing = !!window.JX_UPDATE_TEST;
+    if (!testing && !/\/android_asset\//.test(window.location.pathname || '')) return;
+    if (navigator.onLine === false) return;
+    var st = updateState();
+    if (Date.now() - (Number(st.lastCheck) || 0) < JX.UPDATE_INTERVAL) return;
+    setTimeout(function () { JX.checkForUpdate({ manual: false }); }, 500);
+  };
+
+  /* ------------------------------------------------------------------ *
    * Toast
    * ------------------------------------------------------------------ */
   var toastTimer = null;
@@ -831,6 +1226,13 @@
       if (closest(t, '[data-sheet-close]')) { e.preventDefault(); JX.closeSheet(); return; }
       var ob = closest(t, '[data-open-backup]');
       if (ob) { e.preventDefault(); JX.closeSheet(); JX.openBackup(); return; }
+      if (closest(t, '[data-update-check]')) { e.preventDefault(); JX.checkForUpdate({ manual: true }); return; }
+      if (closest(t, '[data-update-auto]')) { e.preventDefault(); JX.saveSettings({ autoUpdate: !JX.getSettings().autoUpdate }); return; }
+      if (closest(t, '#jxUpdateGo')) { e.preventDefault(); JX.openUpdateDownload(); return; }
+      if (closest(t, '[data-update-ignore]')) { e.preventDefault(); JX.ignoreUpdate(); return; }
+      if (closest(t, '[data-update-close]')) { e.preventDefault(); JX.closeUpdateDialog(true); return; }
+      var ubd = closest(t, '#jxUpdateBackdrop');
+      if (ubd && ubd === t) { JX.closeUpdateDialog(true); return; }
       var bd = closest(t, '#jxSheetBackdrop');
       if (bd && bd === t) { JX.closeSheet(); return; }
       var sw = closest(t, '[data-theme-swatch]');
@@ -854,6 +1256,8 @@
     }, false);
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' || e.keyCode === 27) {
+        var ub = document.getElementById('jxUpdateBackdrop');
+        if (ub && hasClass(ub, 'is-show')) { JX.closeUpdateDialog(true); return; }
         var bb = document.getElementById('jxBackupBackdrop');
         if (bb && hasClass(bb, 'is-show')) { JX.closeBackup(); return; }
         var b = document.getElementById('jxSheetBackdrop');
@@ -874,6 +1278,7 @@
     JX.initSheet();
     JX.initDelegates();
     JX.initTopbarScroll();
+    JX.maybeAutoCheckUpdate();
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', JX.init, false);
   else JX.init();

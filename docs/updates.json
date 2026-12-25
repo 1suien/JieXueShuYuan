@@ -1,0 +1,20 @@
+{
+  "app": "jxsy-reader",
+  "version": "1.5.0-reader",
+  "tag": "v1.5.0-reader",
+  "date": "2026-12-25",
+  "size": 48276616,
+  "sha256": "47ce2afe04629d477708b53eb36f1a6942a5839c4015e6ebe11036a2ebfb34e1",
+  "notes": [
+    "阅读设置新增「更新推送」：可手动检查，也可开启自动检查，有新版本自动弹窗提醒。",
+    "更新检查走免 VPN 加速镜像；只读取版本信息，不上传阅读数据。",
+    "弹窗可查看更新说明与免 VPN 下载地址；「去更新」复制链接并尝试打开浏览器，不自动下载或安装。",
+    "支持「稍后提醒」与「忽略此版本」；继续保留备份、划线笔记、续读与读完标记。"
+  ],
+  "links": {
+    "primary": "https://gh-proxy.com/https://github.com/1suien/JieXueShuYuan/releases/latest/download/jiexue.apk",
+    "mirror": "https://gh-proxy.org/https://github.com/1suien/JieXueShuYuan/releases/latest/download/jiexue.apk",
+    "github": "https://github.com/1suien/JieXueShuYuan/releases/latest/download/jiexue.apk",
+    "page": "https://github.com/1suien/JieXueShuYuan/releases/tag/v1.5.0-reader"
+  }
+}
